@@ -4544,11 +4544,10 @@ ${baseConfig.cuidados}
     const cfg=DB.config||{};
     const pGiro=Math.max(0,Number(cfg.pctCapitalGiro)||0),pSeg=Math.max(0,Number(cfg.pctReservaSeguranca)||0),pExp=Math.max(0,Number(cfg.pctExpansao)||0),pPro=Math.max(0,Number(cfg.pctPlanejamentoProlabore ?? cfg.pctProlaboreVenda)||0);
     const pctTotal=pGiro+pSeg+pExp+pPro;
-    const saldoPro=Math.max(0,Number(base.prolaboreAcumulado)||0);
     const saldoCaixa=Number(base.saldoCaixa)||0;
     const meta=Math.max(0,Number(cfg.metaReservaSeguranca)||2000);
     const reservaSeguranca=Math.max(0,margem*pSeg/100);
-    return {base,margem,incompletas,pGiro,pSeg,pExp,pPro,pctTotal,meta,reservaSeguranca,capitalGiro:margem*pGiro/100,expansao:margem*pExp/100,prolabore:saldoPro||margem*pPro/100,saldoCaixa,prolaboreDisponivel:base.disponivel};
+    return {base,margem,incompletas,pGiro,pSeg,pExp,pPro,pctTotal,meta,reservaSeguranca,capitalGiro:margem*pGiro/100,expansao:margem*pExp/100,prolabore:margem*pPro/100,saldoCaixa,prolaboreDisponivel:base.disponivel};
   }
   window.viewPlanejamentoFinanceiro=function(){
     if(!isAdmin()) return '';
@@ -4642,7 +4641,7 @@ ${baseConfig.cuidados}
             ${item('Capital de giro',r.capitalGiro,r.pGiro,'Recursos para manter a operação')}
             ${item('Reserva de segurança',r.reservaSeguranca,r.pSeg,'Proteção para imprevistos e períodos fracos')}
             ${item('Reserva de expansão',r.expansao,r.pExp,'Novos produtos, equipamentos e crescimento')}
-            ${item('Pró-labore',r.prolabore,r.pPro,'Retirada pessoal acumulada')}
+            ${item('Pró-labore',r.prolabore,r.pPro,'Parcela da margem destinada à retirada pessoal')}
             <div class="planning-row"><b>Total distribuído</b><b>${money(r.margem*r.pctTotal/100)} · ${pct(r.pctTotal)}</b></div>
           </section>
           <section class="planning-panel"><h3>Meta da reserva</h3><p>Primeiro objetivo: formar uma reserva de segurança de ${money(r.meta)}.</p>
