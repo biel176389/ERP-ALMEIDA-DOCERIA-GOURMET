@@ -4547,14 +4547,19 @@ ${baseConfig.cuidados}
     const saldoCaixa=Number(base.saldoCaixa)||0;
     const meta=Math.max(0,Number(cfg.metaReservaSeguranca)||2000);
     const reservaSeguranca=Math.max(0,margem*pSeg/100);
-    return {base,margem,incompletas,pGiro,pSeg,pExp,pPro,pctTotal,meta,reservaSeguranca,capitalGiro:margem*pGiro/100,expansao:margem*pExp/100,prolabore:margem*pPro/100,saldoCaixa,prolaboreDisponivel:base.disponivel};
+    const realizado=cfg.planejamentoRealizado||{};
+    const realizadoGiro=Math.max(0,Number(realizado.capitalGiro)||0), realizadoSeg=Math.max(0,Number(realizado.reservaSeguranca)||0), realizadoExp=Math.max(0,Number(realizado.expansao)||0), realizadoPro=Math.max(0,Number(base.disponivel)||0);
+    const capitalGiro=margem*pGiro/100, expansao=margem*pExp/100, prolabore=margem*pPro/100;
+    return {base,margem,incompletas,pGiro,pSeg,pExp,pPro,pctTotal,meta,reservaSeguranca,capitalGiro,expansao,prolabore,saldoCaixa,prolaboreDisponivel:base.disponivel, realizado:{capitalGiro:realizadoGiro,reservaSeguranca:realizadoSeg,expansao:realizadoExp,prolabore:realizadoPro}, diferenca:{capitalGiro:realizadoGiro-capitalGiro,reservaSeguranca:realizadoSeg-reservaSeguranca,expansao:realizadoExp-expansao,prolabore:realizadoPro-prolabore}};
   }
   window.viewPlanejamentoFinanceiro=function(){
     if(!isAdmin()) return '';
     const r=resumoPlanejamentoFinanceiro(), b=r.base;
     const pct=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
     const money=n=>fmtMoney(Number.isFinite(n)?n:0);
-    const progresso=r.meta>0?Math.min(100,r.reservaSeguranca/r.meta*100):0;
+    const progresso=r.meta>0?Math.min(100,r.realizado.reservaSeguranca/r.meta*100):0;
+    const inputMoney=n=>Math.max(0,Number(n)||0).toFixed(2);
+    const diferencaLabel=n=>`${n>0?'Acima do planejado':n<0?'Abaixo do planejado':'Dentro do planejado'} · ${money(Math.abs(n))}`;
     const item=(nome,valor,percentual,desc)=>`<div class="planning-row"><div><b>${nome}</b><div class="hint">${desc}</div></div><div style="text-align:right"><b>${money(valor)}</b><div class="hint">${pct(percentual)}</div></div></div>`;
     return `
       <style>
@@ -4573,6 +4578,7 @@ ${baseConfig.cuidados}
         .planning-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border)}
         .planning-row:last-child{border-bottom:0;padding-bottom:0}
         .planning-row b{font-size:13px}.planning-row .hint{font-size:11px;margin-top:3px}
+        .planning-table-wrap{width:100%;overflow-x:auto}.planning-table-wrap table{width:100%;border-collapse:collapse;min-width:650px}.planning-table-wrap th,.planning-table-wrap td{padding:11px 9px;text-align:left;border-bottom:1px solid var(--border);font-size:12px;vertical-align:middle}.planning-table-wrap th{color:var(--muted);font-weight:600}.planning-real-input{width:125px;min-width:100px;padding:8px;font-size:12px}.planning-table-wrap .hint{font-size:10px;color:var(--muted);margin-top:3px}
         .planning-progress{height:8px;background:var(--border);border-radius:20px;overflow:hidden;margin:12px 0 7px}
         .planning-progress>div{height:100%;background:var(--accent,#8B5A3C);border-radius:20px}
         .planning-foot{font-size:12px;color:var(--muted);line-height:1.5}
@@ -4637,15 +4643,18 @@ ${baseConfig.cuidados}
           <div class="planning-metric"><span>Pró-labore disponível</span><strong>${money(r.prolaboreDisponivel)}</strong></div>
         </div>
         <div class="planning-grid">
-          <section class="planning-panel"><h3>Distribuição planejada</h3><p>Valores calculados sobre a margem das vendas recebidas, após custos e comissões.</p>
-            ${item('Capital de giro',r.capitalGiro,r.pGiro,'Recursos para manter a operação')}
-            ${item('Reserva de segurança',r.reservaSeguranca,r.pSeg,'Proteção para imprevistos e períodos fracos')}
-            ${item('Reserva de expansão',r.expansao,r.pExp,'Novos produtos, equipamentos e crescimento')}
-            ${item('Pró-labore',r.prolabore,r.pPro,'Parcela da margem destinada à retirada pessoal')}
-            <div class="planning-row"><b>Total distribuído</b><b>${money(r.margem*r.pctTotal/100)} · ${pct(r.pctTotal)}</b></div>
+          <section class="planning-panel"><h3>Planejado × Realizado × Diferença</h3><p>Compare a meta calculada pela margem com o valor que já está efetivamente separado em cada finalidade.</p>
+            <div class="planning-table-wrap"><table class="data-table"><thead><tr><th>Categoria</th><th>Planejado</th><th>Realizado</th><th>Diferença</th></tr></thead><tbody>
+              <tr><td><b>Capital de giro</b><div class="hint">Manutenção da operação</div></td><td>${money(r.capitalGiro)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealGiro" value="${inputMoney(r.realizado.capitalGiro)}" aria-label="Capital de giro realizado"></td><td><b>${diferencaLabel(r.diferenca.capitalGiro)}</b></td></tr>
+              <tr><td><b>Reserva de segurança</b><div class="hint">Proteção para imprevistos</div></td><td>${money(r.reservaSeguranca)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealSeguranca" value="${inputMoney(r.realizado.reservaSeguranca)}" aria-label="Reserva de segurança realizada"></td><td><b>${diferencaLabel(r.diferenca.reservaSeguranca)}</b></td></tr>
+              <tr><td><b>Reserva de expansão</b><div class="hint">Investimentos e crescimento</div></td><td>${money(r.expansao)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealExpansao" value="${inputMoney(r.realizado.expansao)}" aria-label="Reserva de expansão realizada"></td><td><b>${diferencaLabel(r.diferenca.expansao)}</b></td></tr>
+              <tr><td><b>Pró-labore</b><div class="hint">Saldo disponível para saque</div></td><td>${money(r.prolabore)}</td><td><b>${money(r.realizado.prolabore)}</b><div class="hint">Calculado automaticamente</div></td><td><b>${diferencaLabel(r.diferenca.prolabore)}</b></td></tr>
+            </tbody></table></div>
+            <div class="planning-foot" style="margin-top:12px">Informe quanto está realmente separado para capital de giro e reservas. O pró-labore realizado usa o saldo disponível para saque registrado no sistema.</div>
+            <div style="margin-top:14px"><button class="btn btn-primary" onclick="salvarRealizadoPlanejamento()">Salvar valores realizados</button></div>
           </section>
           <section class="planning-panel"><h3>Meta da reserva</h3><p>Primeiro objetivo: formar uma reserva de segurança de ${money(r.meta)}.</p>
-            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><strong style="font-size:24px">${money(r.reservaSeguranca)}</strong><span class="hint">${pct(progresso)} da meta</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><strong style="font-size:24px">${money(r.realizado.reservaSeguranca)}</strong><span class="hint">${pct(progresso)} da meta</span></div>
             <div class="planning-progress"><div style="width:${progresso}%"></div></div>
             <div class="planning-foot">${money(Math.max(0,r.meta-r.reservaSeguranca))} restantes para atingir a meta.</div>
             <div class="divider" style="margin:16px 0"></div>
@@ -4663,8 +4672,15 @@ ${baseConfig.cuidados}
           ${item('Estoque de produtos',b.estProdutos,0,'Produtos com ficha técnica completa')}
           <div class="planning-row"><b>Capital de giro estimado</b><b>${money(b.capital)}</b></div>
         </div>
-        <p class="planning-foot">Distribuições são reservas gerenciais, não lançamentos de despesa nem transferências bancárias. Compras continuam registradas no Fluxo de Caixa. ${r.incompletas?'⚠ '+r.incompletas+' venda(s) com custo incompleto ficaram fora do cálculo da margem.':''} Os percentuais são definidos em Configurações.</p>
+        <p class="planning-foot">Os valores realizados de capital de giro e reservas são informados manualmente conforme o dinheiro efetivamente separado; atualizar esses campos não movimenta o caixa. Distribuições planejadas não são lançamentos de despesa nem transferências bancárias. Compras continuam registradas no Fluxo de Caixa. ${r.incompletas?'⚠ '+r.incompletas+' venda(s) com custo incompleto ficaram fora do cálculo da margem.':''} Os percentuais são definidos em Configurações.</p>
       </div>`;
+  };
+  window.salvarRealizadoPlanejamento=function(){
+    if(!isAdmin()) return toast('Ação disponível somente para o administrador.','err');
+    const campos=[['capitalGiro','plRealGiro'],['reservaSeguranca','plRealSeguranca'],['expansao','plRealExpansao']];
+    const valores={};
+    for(const [chave,id] of campos){const el=document.getElementById(id);const n=el&&el.value!==''?Number(el.value):NaN;if(!Number.isFinite(n)||n<0)return toast('Informe valores realizados válidos, iguais ou maiores que zero.','err');valores[chave]=Math.round(n*100)/100;}
+    DB.config=DB.config||{};DB.config.planejamentoRealizado=valores;persist('config');toast('Valores realizados atualizados!','ok');window.render();
   };
   window.modalRetirada=function(){
     if(!isAdmin()) return toast('Ação disponível somente para o administrador.','err');
