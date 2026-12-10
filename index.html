@@ -3892,6 +3892,25 @@ ${baseConfig.cuidados}
     }
   }
 
+  // Remove valores undefined antes de enviar objetos ao Firestore.
+  // Mantém Timestamp, FieldValue e demais instâncias especiais intactas.
+  function limparDadosFirestore(valor){
+    if(Array.isArray(valor)){
+      return valor.map(item => item === undefined ? null : limparDadosFirestore(item));
+    }
+    if(valor && typeof valor === 'object'){
+      const proto = Object.getPrototypeOf(valor);
+      if(proto === Object.prototype || proto === null){
+        return Object.fromEntries(
+          Object.entries(valor)
+            .filter(([, item]) => item !== undefined)
+            .map(([chave, item]) => [chave, limparDadosFirestore(item)])
+        );
+      }
+    }
+    return valor;
+  }
+
   // ---------- Etiquetas para vendedores ----------
   // O admin publica a lista de etiquetas disponíveis (documento leve). O vendedor usa essa lista para
   // vender/bipar, e cada venda dele vem marcada com baixaPendente; o admin concilia o estoque ao abrir o app.
@@ -3899,14 +3918,41 @@ ${baseConfig.cuidados}
     if(!isAdmin() || !window.setDoc) return;
     const lista=[];
     (DB.producoes||[]).forEach(pr=>(pr.itens||[]).forEach(it=>{
-      if(!it.status||it.status==='disponivel') lista.push({c:it.codigo,p:pr.produtoId,l:pr.lote||'',v:pr.dataValidade||''});
+      if((!it.status||it.status==='disponivel') && it.codigo != null && pr.produtoId != null){
+        lista.push({c:it.codigo,p:pr.produtoId,l:pr.lote||'',v:pr.dataValidade||''});
+      }
     }));
-    // catálogo sem receita/custos: só o que o vendedor precisa para vender
-    const produtos=(DB.produtos||[]).map(p=>({id:p.id,nome:p.nome,sku:p.sku,categoria:p.categoria,preco:p.preco,estoque:p.estoque,estoqueMin:p.estoqueMin,pesoMedio:p.pesoMedio,validadeDias:p.validadeDias}));
+    // Catálogo sem receitas/custos: somente os campos necessários para vender.
+    const produtos=(DB.produtos||[]).map(p=>({
+      id:p.id,
+      nome:p.nome,
+      sku:p.sku,
+      categoria:p.categoria,
+      preco:p.preco,
+      estoque:p.estoque,
+      estoqueMin:p.estoqueMin,
+      pesoMedio:p.pesoMedio,
+      validadeDias:p.validadeDias
+    }));
+    const dadosEtiquetas=limparDadosFirestore(lista);
+    const dadosProdutos=limparDadosFirestore(produtos);
     try{
-      await window.setDoc(window.doc(window.db,'catalogo_vendedor','etiquetas'),{dados:lista,atualizadoEm:window.serverTimestamp()});
-      await window.setDoc(window.doc(window.db,'catalogo_vendedor','produtos'),{dados:produtos,atualizadoEm:window.serverTimestamp()});
-    }catch(e){ console.warn('Não foi possível publicar o catálogo para vendedores (verifique as regras do Firestore):',e); }
+      await window.setDoc(
+        window.doc(window.db,'catalogo_vendedor','etiquetas'),
+        {dados:dadosEtiquetas,atualizadoEm:window.serverTimestamp()}
+      );
+      await window.setDoc(
+        window.doc(window.db,'catalogo_vendedor','produtos'),
+        {dados:dadosProdutos,atualizadoEm:window.serverTimestamp()}
+      );
+      console.info('Catálogo dos vendedores publicado com sucesso.');
+    }catch(e){
+      console.warn('Não foi possível publicar o catálogo para vendedores:',{
+        codigo:e?.code||null,
+        mensagem:e?.message||String(e),
+        erro:e
+      });
+    }
   }
   async function carregarCatalogoVendedor(){
     try{
