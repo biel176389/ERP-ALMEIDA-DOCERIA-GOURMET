@@ -113,17 +113,30 @@ onAuthStateChanged(auth, async (user) => {
       const roleNormalizado = String(userData.role || '').trim().toLowerCase();
       window.currentUserRole = allowedRoles.includes(roleNormalizado) ? roleNormalizado : 'vendedor';
       window.currentUserComissao = Number(userData.comissaoPorcentagem ?? 20);
+      const modulosBase = {
+        admin: ['dashboard','estoque','produtos','producao','vendas','caixa','bipagem','etiquetas','relatorios','comissoes','planejamento','config'],
+        vendedor: ['produtos','vendas','bipagem','comissoes'],
+        visualizador: ['dashboard','estoque','produtos','producao','bipagem','etiquetas','relatorios']
+      };
+      const permitidosPeloPerfil = modulosBase[window.currentUserRole] || modulosBase.vendedor;
+      window.currentUserModules = window.currentUserRole === 'admin'
+        ? permitidosPeloPerfil
+        : (Array.isArray(userData.modulosPermitidos)
+            ? userData.modulosPermitidos.filter(m => permitidosPeloPerfil.includes(m))
+            : null);
       window.currentUserProfile = {
         uid: user.uid,
         email: user.email || '',
         role: window.currentUserRole,
-        comissaoPorcentagem: window.currentUserComissao
+        comissaoPorcentagem: window.currentUserComissao,
+        modulosPermitidos: window.currentUserModules
       };
     } catch (roleError) {
       console.error('Falha ao carregar perfil RBAC:', roleError);
       window.currentUserRole = 'vendedor';
       window.currentUserComissao = 20;
-      window.currentUserProfile = { uid: user.uid, email: user.email || '', role: 'vendedor', comissaoPorcentagem: 20 };
+      window.currentUserModules = null;
+      window.currentUserProfile = { uid: user.uid, email: user.email || '', role: 'vendedor', comissaoPorcentagem: 20, modulosPermitidos: null };
     }
     if (loginScreen) loginScreen.style.display = 'none';
     if (appScreen) appScreen.style.display = 'flex';
@@ -3771,9 +3784,16 @@ ${baseConfig.cuidados}
   const ROLES = Object.freeze({ ADMIN:'admin', VENDEDOR:'vendedor', VISUALIZADOR:'visualizador' });
   const ROLE_LABELS = { admin:'Administrador', vendedor:'Vendedor', visualizador:'Visualizador' };
   const ROLE_ROUTES = {
-    admin: ['dashboard','estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','planejamento','config'],
+    admin: ['dashboard','estoque','produtos','producao','vendas','caixa','bipagem','etiquetas','relatorios','comissoes','planejamento','config'],
     vendedor: ['produtos','vendas','bipagem','comissoes'],
     visualizador: ['dashboard','estoque','produtos','producao','bipagem','etiquetas','relatorios']
+  };
+  const MODULE_LABELS = {
+    dashboard:'Painel', estoque:'Estoque & Insumos', produtos:'Produtos',
+    producao:'Produção', vendas:'Vendas', caixa:'Fluxo de Caixa',
+    bipagem:'Bipagem', etiquetas:'Etiquetas', relatorios:'Relatórios',
+    comissoes:'Comissões / Acertos', planejamento:'Planejamento Financeiro',
+    config:'Configurações'
   };
   window.currentUserRole = window.currentUserRole || 'vendedor';
   window.currentUserComissao = Number(window.currentUserComissao ?? 20);
@@ -3784,7 +3804,13 @@ ${baseConfig.cuidados}
   window.__comissaoVendedor = 'todos';
   window.__comissaoSel = {};
 
-  const can = (route) => (ROLE_ROUTES[window.currentUserRole] || ROLE_ROUTES.vendedor).includes(route);
+  const can = (route) => {
+    if (window.currentUserRole === ROLES.ADMIN) return (ROLE_ROUTES.admin || []).includes(route);
+    const base = ROLE_ROUTES[window.currentUserRole] || ROLE_ROUTES.vendedor;
+    const custom = window.currentUserModules;
+    return base.includes(route) && (!Array.isArray(custom) || custom.includes(route));
+  };
+  window.currentUserModules = Array.isArray(window.currentUserModules) ? window.currentUserModules : null;
   const isAdmin = () => window.currentUserRole === ROLES.ADMIN;
   const isViewer = () => window.currentUserRole === ROLES.VISUALIZADOR;
   const isSeller = () => window.currentUserRole === ROLES.VENDEDOR;
@@ -4178,19 +4204,57 @@ ${baseConfig.cuidados}
       return window.__usersCache;
     }catch(e){toast('Não foi possível carregar usuários: '+e.message,'err');return [];}
   }
+  window.atualizarModulosUsuario = function(uid){
+    const role=document.getElementById('usrRole_'+uid)?.value || 'vendedor';
+    const permitidos=ROLE_ROUTES[role] || ROLE_ROUTES.vendedor;
+    document.querySelectorAll('[data-modulo-uid="'+uid+'"]').forEach(el=>{
+      const ativo=permitidos.includes(el.value);
+      el.disabled=!ativo;
+      if(!ativo) el.checked=false;
+    });
+  };
   window.salvarPerfilUsuario = async function(uid){
     if(!isAdmin()) return toast('Acesso restrito ao administrador.','err');
-    const role=document.getElementById('usrRole_'+uid)?.value;
+    const role=document.getElementById('usrRole_'+uid)?.value || 'vendedor';
+    const base=ROLE_ROUTES[role] || ROLE_ROUTES.vendedor;
     const comissao=Math.max(0,Math.min(100,Number(document.getElementById('usrComissao_'+uid)?.value)||0));
+    const modulosPermitidos=[...document.querySelectorAll('[data-modulo-uid="'+uid+'"]:checked')]
+      .map(el=>el.value).filter(m=>base.includes(m));
     try{
-      await window.setDoc(window.doc(window.db,'usuarios',uid),{role,comissaoPorcentagem:comissao,atualizadoEm:window.serverTimestamp()},{merge:true});
-      toast('Perfil atualizado!','ok'); await carregarUsuarios(); render();
+      await window.setDoc(window.doc(window.db,'usuarios',uid),{
+        role,comissaoPorcentagem:comissao,modulosPermitidos,
+        atualizadoEm:window.serverTimestamp()
+      },{merge:true});
+      toast('Permissões e perfil atualizados!','ok'); await carregarUsuarios(); render();
     }catch(e){toast('Erro ao salvar perfil: '+e.message,'err');}
   };
   window.viewUsuarios = async function(){
     const users=await carregarUsuarios();
-    const rows=users.map(u=>`<tr><td><b>${esc(u.email||'Sem e-mail')}</b><br><small class="mono">${esc(u.uid)}</small></td><td><select id="usrRole_${esc(u.uid)}" class="input" style="min-width:150px">${['admin','vendedor','visualizador'].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${ROLE_LABELS[r]}</option>`).join('')}</select></td><td><input id="usrComissao_${esc(u.uid)}" class="input" type="number" min="0" max="100" step="0.1" value="${Number(u.comissaoPorcentagem??20)}" style="max-width:120px"></td><td>${roleBadge(u.role||'vendedor')}</td><td style="text-align:right"><button class="btn btn-secondary btn-sm" onclick="salvarPerfilUsuario('${esc(u.uid)}')">Salvar</button></td></tr>`).join('');
-    return `<div class="card card-pad" style="margin-top:20px"><h3>Usuários e Comissões</h3><div class="divider"></div><div class="help-note"><b>RBAC:</b> usuários autenticados sem documento em <span class="mono">usuarios/{uid}</span> entram automaticamente como vendedor, sem acesso aos dados administrativos.</div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>Função</th><th>Comissão %</th><th>Status</th><th style="text-align:right">Ação</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="empty">Nenhum perfil cadastrado.</td></tr>'}</tbody></table></div></div>`;
+    const rows=users.map(u=>{
+      const role=u.role||'vendedor';
+      const base=ROLE_ROUTES[role]||ROLE_ROUTES.vendedor;
+      const selecionados=Array.isArray(u.modulosPermitidos)
+        ? u.modulosPermitidos.filter(m=>base.includes(m))
+        : base;
+      const checks=Object.entries(MODULE_LABELS).map(([id,label])=>{
+        const permitido=base.includes(id);
+        const marcado=role==='admin'||selecionados.includes(id);
+        return `<label style="display:inline-flex;align-items:center;gap:6px;margin:4px 10px 4px 0;opacity:${permitido?1:.45}"><input type="checkbox" data-modulo-uid="${esc(u.uid)}" value="${id}" ${marcado?'checked':''} ${permitido?'':'disabled'}> ${label}</label>`;
+      }).join('');
+      return `<tr>
+        <td><b>${esc(u.email||'Sem e-mail')}</b><br><small class="mono">${esc(u.uid)}</small></td>
+        <td><select id="usrRole_${esc(u.uid)}" class="input" style="min-width:140px" onchange="atualizarModulosUsuario('${esc(u.uid)}')">${['admin','vendedor','visualizador'].map(r=>`<option value="${r}" ${role===r?'selected':''}>${ROLE_LABELS[r]}</option>`).join('')}</select></td>
+        <td><input id="usrComissao_${esc(u.uid)}" class="input" type="number" min="0" max="100" step="0.1" value="${Number(u.comissaoPorcentagem??20)}" style="max-width:100px"></td>
+        <td><div style="min-width:260px;max-width:520px">${checks}</div></td>
+        <td style="text-align:right"><button class="btn btn-secondary btn-sm" onclick="salvarPerfilUsuario('${esc(u.uid)}')">Salvar</button></td>
+      </tr>`;
+    }).join('');
+    return `<div class="card card-pad" style="margin-top:20px">
+      <h3>Usuários, funções e permissões</h3><div class="divider"></div>
+      <div class="help-note"><b>Permissões por módulo:</b> marque os módulos que cada usuário poderá visualizar. As opções disponíveis dependem da função selecionada. As permissões personalizadas apenas restringem os módulos liberados para aquela função; não concedem privilégios administrativos adicionais. O administrador mantém acesso completo.</div>
+      <div class="table-wrap"><table><thead><tr><th>Usuário</th><th>Função</th><th>Comissão %</th><th>Módulos liberados</th><th style="text-align:right">Ação</th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="5" class="empty">Nenhum perfil cadastrado.</td></tr>'}</tbody></table></div>
+    </div>`;
   };
 
   // ---------- Comissões / Acertos ----------
