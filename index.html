@@ -4548,7 +4548,7 @@ ${baseConfig.cuidados}
     const meta=Math.max(0,Number(cfg.metaReservaSeguranca)||2000);
     const reservaSeguranca=Math.max(0,margem*pSeg/100);
     const realizado=cfg.planejamentoRealizado||{};
-    const realizadoGiro=Math.max(0,Number(realizado.capitalGiro)||0), realizadoSeg=Math.max(0,Number(realizado.reservaSeguranca)||0), realizadoExp=Math.max(0,Number(realizado.expansao)||0), realizadoPro=Math.max(0,Number(base.disponivel)||0);
+    const realizadoGiro=Math.max(0,Number(realizado.capitalGiro)||0), realizadoSeg=Math.max(0,Number(realizado.reservaSeguranca)||0), realizadoExp=Math.max(0,Number(realizado.expansao)||0), realizadoPro=Math.max(0,Number(base.prolaboreAcumulado)||0);
     const capitalGiro=margem*pGiro/100, expansao=margem*pExp/100, prolabore=margem*pPro/100;
     return {base,margem,incompletas,pGiro,pSeg,pExp,pPro,pctTotal,meta,reservaSeguranca,capitalGiro,expansao,prolabore,saldoCaixa,prolaboreDisponivel:base.disponivel, realizado:{capitalGiro:realizadoGiro,reservaSeguranca:realizadoSeg,expansao:realizadoExp,prolabore:realizadoPro}, diferenca:{capitalGiro:realizadoGiro-capitalGiro,reservaSeguranca:realizadoSeg-reservaSeguranca,expansao:realizadoExp-expansao,prolabore:realizadoPro-prolabore}};
   }
@@ -4648,9 +4648,9 @@ ${baseConfig.cuidados}
               <tr><td><b>Capital de giro</b><div class="hint">Manutenção da operação</div></td><td>${money(r.capitalGiro)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealGiro" value="${inputMoney(r.realizado.capitalGiro)}" aria-label="Capital de giro realizado"></td><td><b>${diferencaLabel(r.diferenca.capitalGiro)}</b></td></tr>
               <tr><td><b>Reserva de segurança</b><div class="hint">Proteção para imprevistos</div></td><td>${money(r.reservaSeguranca)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealSeguranca" value="${inputMoney(r.realizado.reservaSeguranca)}" aria-label="Reserva de segurança realizada"></td><td><b>${diferencaLabel(r.diferenca.reservaSeguranca)}</b></td></tr>
               <tr><td><b>Reserva de expansão</b><div class="hint">Investimentos e crescimento</div></td><td>${money(r.expansao)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealExpansao" value="${inputMoney(r.realizado.expansao)}" aria-label="Reserva de expansão realizada"></td><td><b>${diferencaLabel(r.diferenca.expansao)}</b></td></tr>
-              <tr><td><b>Pró-labore</b><div class="hint">Saldo disponível para saque</div></td><td>${money(r.prolabore)}</td><td><b>${money(r.realizado.prolabore)}</b><div class="hint">Calculado automaticamente</div></td><td><b>${diferencaLabel(r.diferenca.prolabore)}</b></td></tr>
+              <tr><td><b>Pró-labore</b><div class="hint">Saldo disponível para saque</div></td><td>${money(r.prolabore)}</td><td><b>${money(r.realizado.prolabore)}</b><div class="hint">Acumulado automaticamente nas vendas</div></td><td><b>${diferencaLabel(r.diferenca.prolabore)}</b></td></tr>
             </tbody></table></div>
-            <div class="planning-foot" style="margin-top:12px">Informe quanto está realmente separado para capital de giro e reservas. O pró-labore realizado usa o saldo disponível para saque registrado no sistema.</div>
+            <div class="planning-foot" style="margin-top:12px">Informe quanto está realmente separado para capital de giro e reservas. O pró-labore realizado é acumulado automaticamente a partir das vendas elegíveis; o saldo disponível para saque, descontadas as retiradas e limitado pelo caixa, aparece no quadro ao lado.</div>
             <div style="margin-top:14px"><button class="btn btn-primary" onclick="salvarRealizadoPlanejamento()">Salvar valores realizados</button></div>
           </section>
           <section class="planning-panel"><h3>Meta da reserva</h3><p>Primeiro objetivo: formar uma reserva de segurança de ${money(r.meta)}.</p>
