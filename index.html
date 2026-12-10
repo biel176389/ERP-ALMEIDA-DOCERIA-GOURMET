@@ -1715,6 +1715,7 @@ ${baseConfig.cuidados}
 
     function modalInsumo(id = null) {
       const ins = DB.insumos.find(i => i.id === id) || { nome: '', unidade: 'un', estoque: 0, estoqueMin: 5, custo: 0 };
+      const categoriasProduto = [...new Set((DB.produtos || []).map(p => String(p.categoria || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
       const content = `
         <div class="modal-backdrop" onclick="fecharModal(event)">
           <div class="modal">
@@ -1877,6 +1878,14 @@ ${baseConfig.cuidados}
               </div>
               <div class="field-row">
                 <div class="field">
+                  <label>Categoria</label>
+                  <input type="text" id="prdCategoria" class="input" list="prdCategoriasList" value="${esc(prod.categoria || 'Geral')}" placeholder="Ex: Palha Italiana">
+                  <datalist id="prdCategoriasList">
+                    ${categoriasProduto.map(c => `<option value="${esc(c)}"></option>`).join('')}
+                  </datalist>
+                  <small class="hint">Escolha uma categoria existente ou digite uma nova.</small>
+                </div>
+                <div class="field">
                   <label>Preço Venda (R$)</label>
                   <input type="number" min="0" step="0.01" id="prdPreco" class="input" value="${prod.preco}">
                 </div>
@@ -1959,6 +1968,7 @@ ${baseConfig.cuidados}
         id: id || uid(),
         nome,
         sku: document.getElementById('prdSku').value.trim() || slug(nome),
+        categoria: document.getElementById('prdCategoria').value.trim() || 'Geral',
         preco,
         validadeDias,
         estoque,
