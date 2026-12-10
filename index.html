@@ -21,7 +21,9 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { 
-  getAuth, 
+  getAuth,
+  setPersistence,
+  browserSessionPersistence,
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
   signInWithPopup, 
@@ -43,6 +45,11 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+
+// Cada aba mantém sua própria sessão de autenticação.
+// Assim, administrador e vendedor podem usar contas diferentes em abas separadas.
+await setPersistence(auth, browserSessionPersistence);
+
 const db = getFirestore(app);
 const rtdb = getDatabase(app);
 
@@ -1111,6 +1118,13 @@ ${baseConfig.cuidados}
       return { insumos, produtos };
     }
 
+    // Cache local separado por usuário: evita misturar dados de administrador e vendedor
+    // quando duas contas diferentes estão abertas em abas distintas do mesmo navegador.
+    function chaveCacheUsuario(key) {
+      const uid = window.currentFirebaseUser?.uid || 'sem_usuario';
+      return 'docemg_' + uid + '_' + key;
+    }
+
     // CORREÇÃO 5: loadKey silencioso para erros esperados de permissão em RBAC restritivo
     async function loadKey(key, fallback) {
       const roleAtual = window.currentUserRole || 'vendedor';
@@ -1136,7 +1150,7 @@ ${baseConfig.cuidados}
       // Para administrador/liderança, o Firestore é a fonte oficial, inclusive quando vazio.
       if ((isSeller && restritoVendedor.includes(key)) || (isViewer && restritoViewer.includes(key))) {
         try {
-          const local = localStorage.getItem('docemg_' + key);
+          const local = localStorage.getItem(chaveCacheUsuario(key));
           return local != null ? JSON.parse(local) : fallback;
         } catch { return fallback; }
       }
@@ -1145,12 +1159,12 @@ ${baseConfig.cuidados}
         const snap = await window.getDoc(window.doc(window.db, 'erp_data', key));
         if (snap.exists() && snap.data().dados != null) {
           const dados = snap.data().dados;
-          localStorage.setItem('docemg_' + key, JSON.stringify(dados));
+          localStorage.setItem(chaveCacheUsuario(key), JSON.stringify(dados));
           return dados;
         }
 
         // Documento ausente ou sem dados: não ressuscitar cópia antiga do navegador.
-        localStorage.removeItem('docemg_' + key);
+        localStorage.removeItem(chaveCacheUsuario(key));
         return fallback;
       } catch (e) {
         const msg = String(e?.code || e?.message || 'Erro desconhecido');
@@ -1163,7 +1177,7 @@ ${baseConfig.cuidados}
 
     async function saveKey(key, value) {
       try {
-        localStorage.setItem('docemg_' + key, JSON.stringify(value));
+        localStorage.setItem(chaveCacheUsuario(key), JSON.stringify(value));
         await window.setDoc(window.doc(window.db, 'erp_data', key), {
           dados: value,
           atualizadoEm: window.serverTimestamp()
@@ -3900,7 +3914,7 @@ ${baseConfig.cuidados}
 
       // Uma consulta válida sem documentos significa lista vazia. Nunca buscar vendas antigas
       // no documento legado erp_data/vendas ou no localStorage.
-      localStorage.setItem('docemg_vendas', JSON.stringify(vendas));
+      localStorage.setItem(chaveCacheUsuario('vendas'), JSON.stringify(vendas));
       return vendas;
     } catch(e){
       console.error('Falha ao carregar vendas do Firestore:', e);
@@ -4708,7 +4722,7 @@ ${baseConfig.cuidados}
     if(!isSeller()){ const r=persistOriginal(...keys); if(isAdmin() && (keys.includes('producoes') || keys.includes('produtos'))) publicarEtiquetasVendedor(); return r; }
     keys.forEach(k=>{
       if(k==='vendas') (DB.vendas||[]).filter(v=>v.vendedorUid===window.currentFirebaseUser?.uid).forEach(v=>salvarVendaFirestore(v));
-      else localStorage.setItem('docemg_'+k, JSON.stringify(DB[k]));
+      else localStorage.setItem(chaveCacheUsuario(k), JSON.stringify(DB[k]));
     });
   };
 
