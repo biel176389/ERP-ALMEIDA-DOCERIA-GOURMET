@@ -1116,8 +1116,21 @@ ${baseConfig.cuidados}
       const roleAtual = window.currentUserRole || 'vendedor';
       const isSeller = roleAtual === 'vendedor';
       const isViewer = roleAtual === 'visualizador';
-      const restritoVendedor = ['config', 'insumos', 'producoes', 'caixa', 'etiquetaLayout'];
+      const restritoVendedor = ['config', 'insumos', 'producoes', 'caixa', 'etiquetaLayout', 'scanlog'];
       const restritoViewer = ['caixa', 'vendas'];
+
+      // Vendedor recebe somente o catálogo público, nunca erp_data/produtos
+      // (que contém receitas e custos). As vendas são carregadas depois pela
+      // coleção /vendas, filtradas pelo UID do próprio vendedor.
+      if (isSeller && key === 'produtos') {
+        const snap = await window.getDoc(
+          window.doc(window.db, 'catalogo_vendedor', 'produtos')
+        );
+        return snap.exists() && Array.isArray(snap.data().dados)
+          ? snap.data().dados
+          : [];
+      }
+      if (isSeller && key === 'vendas') return [];
 
       // Cache local continua disponível apenas para telas restritas desses perfis.
       // Para administrador/liderança, o Firestore é a fonte oficial, inclusive quando vazio.
@@ -1763,8 +1776,9 @@ ${baseConfig.cuidados}
     }
 
     function viewProdutos() {
+      const vendedor = window.currentUserRole === 'vendedor';
       const rows = DB.produtos.map(p => {
-        const custoUnit = custoInsumosPorUnidadeLocal(p);
+        const custoUnit = vendedor ? null : custoInsumosPorUnidadeLocal(p);
         const rendimento = (Number(p.rendimento) > 0) ? Number(p.rendimento) : 1;
         const temReceita = (p.receita || []).length > 0;
         const custoFicha = custoUnit === null ? null : custoUnit * rendimento;
@@ -1775,16 +1789,19 @@ ${baseConfig.cuidados}
             <td><b>${esc(p.nome)}</b><br><small class="mono">${esc(p.sku)}</small></td>
             <td>${esc(p.categoria || 'Geral')}</td>
             <td>${fmtMoney(p.preco)}</td>
-            <td>${custoFichaTxt}<br><small class="mono" style="opacity:.65;">${custoUnitTxt}</small></td>
+            ${vendedor ? '' : `<td>${custoFichaTxt}<br><small class="mono" style="opacity:.65;">${custoUnitTxt}</small></td>`}
             <td><span class="mono">${p.estoque} un</span></td>
-            <td style="text-align:right;">
+            ${vendedor ? '' : `<td style="text-align:right;">
               <button class="icon-btn" onclick="modalProduto('${p.id}')">✏️ Edit</button>
               <button class="icon-btn" onclick="deletarProduto('${p.id}')">🗑️</button>
-            </td>
+            </td>`}
           </tr>
         `;
       }).join('');
 
+      const cabecalhoCustos = vendedor ? '' : '<th>Custo Ficha</th>';
+      const cabecalhoAcoes = vendedor ? '' : '<th style="text-align:right;">Ações</th>';
+      const colunas = vendedor ? 4 : 6;
       return `
         <div class="card card-pad">
           <div class="table-wrap">
@@ -1794,13 +1811,13 @@ ${baseConfig.cuidados}
                   <th>Produto</th>
                   <th>Categoria</th>
                   <th>Preço Venda</th>
-                  <th>Custo Ficha</th>
+                  ${cabecalhoCustos}
                   <th>Estoque</th>
-                  <th style="text-align:right;">Ações</th>
+                  ${cabecalhoAcoes}
                 </tr>
               </thead>
               <tbody>
-                ${rows.length ? rows : '<tr><td colspan="6" class="empty">Nenhum produto cadastrado.</td></tr>'}
+                ${rows.length ? rows : `<tr><td colspan="${colunas}" class="empty">Nenhum produto cadastrado.</td></tr>`}
               </tbody>
             </table>
           </div>
