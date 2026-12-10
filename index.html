@@ -4065,10 +4065,41 @@ ${baseConfig.cuidados}
   }
   window.publicarEtiquetasVendedor = publicarEtiquetasVendedor;
 
+  // Completa snapshots de custo ausentes somente no painel administrativo.
+  // O catálogo do vendedor não contém receitas nem custos; o cálculo ocorre
+  // aqui com os dados completos do administrador, sem expor esses dados.
+  async function preencherCustosPendentesVendas(){
+    if(!isAdmin() || !Array.isArray(DB.vendas) || !window.custoInsumosPorUnidade) return 0;
+    const vendasAtualizadas=[];
+    for(const venda of DB.vendas){
+      if(!venda || !Array.isArray(venda.itens) || !venda.itens.length) continue;
+      let alterou=false;
+      const itens=venda.itens.map(item=>{
+        if(!item || (item.custoUnitarioInsumos!==null &&
+          item.custoUnitarioInsumos!==undefined && item.custoUnitarioInsumos!=='')) return item;
+        if(item.produtoId===null || item.produtoId===undefined) return item;
+        const custo=window.custoInsumosPorUnidade(item.produtoId);
+        if(!Number.isFinite(custo) || custo<0) return item;
+        alterou=true;
+        return {...item,custoUnitarioInsumos:custo};
+      });
+      if(alterou){
+        venda.itens=itens;
+        vendasAtualizadas.push(venda);
+      }
+    }
+    if(vendasAtualizadas.length){
+      await Promise.all(vendasAtualizadas.map(v=>salvarVendaFirestore(v)));
+      console.info('Snapshots de custo preenchidos:',vendasAtualizadas.length,'venda(s).');
+    }
+    return vendasAtualizadas.length;
+  }
+
   const loadAllOriginal = window.loadAll;
   window.loadAll = async function(){
     if (loadAllOriginal) await loadAllOriginal();
     DB.vendas = await carregarVendasRBAC();
+    if (isAdmin()) await preencherCustosPendentesVendas();
     if (isSeller()) {
       const cat = await carregarCatalogoVendedor();
       if (Array.isArray(cat.produtos) && cat.produtos.length) DB.produtos = cat.produtos;
