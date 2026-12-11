@@ -3269,6 +3269,8 @@ ${baseConfig.cuidados}
       }
     }
 
+    window.iniciarScannerBipagem = iniciarScannerBipagem;
+
     function pararScannerBipagem() {
       if (html5QrScannerBip) {
         html5QrScannerBip.stop().then(() => html5QrScannerBip.clear())
