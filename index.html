@@ -1857,6 +1857,7 @@ ${baseConfig.cuidados}
       const prod = DB.produtos.find(p => p.id === id) || {
         nome: '', sku: '', categoria: 'Doces', preco: 0, validadeDias: 3, estoque: 0, estoqueMin: 10, pesoMedio: 0.1, rendimento: 1, receita: []
       };
+      const categoriasProduto = [...new Set((DB.produtos || []).map(p => String(p.categoria || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
       const content = `
         <div class="modal-backdrop" onclick="fecharModal(event)">
