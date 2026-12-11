@@ -3085,7 +3085,8 @@ ${baseConfig.cuidados}
       const produto = findProduto(producao.produtoId);
       if (!produto) { toast('Produto não encontrado para este item', 'err'); return; }
 
-      bipagemPendente = { codigo, produto, producao, item, tipo: BIPAGEM_TIPO };
+      bipagemPendente = { codigo, produto, producao, item, tipo: BIPAGEM_TIPO || 'venda', precoVenda: Number(produto.preco) || 0 };
+      pararScannerBipagem();
       abrirModalConfirmacaoBipagem();
     }
 
@@ -3157,7 +3158,7 @@ ${baseConfig.cuidados}
     function cancelarBipagemPendente() {
       bipagemPendente = null;
       fecharModalDirect();
-      if (bipagemMultiplaAtiva && window.ROUTE === 'bipagem') {
+      if (window.ROUTE === 'bipagem') {
         setTimeout(() => { if (!scannerBipAtivo) iniciarScannerBipagem(); }, 250);
       }
     }
@@ -3237,6 +3238,7 @@ ${baseConfig.cuidados}
     }
 
     function iniciarScannerBipagem() {
+      if (scannerBipAtivo || html5QrScannerBip) return;
       const readerEl = document.getElementById('cameraReader');
       const btn = document.getElementById('btnToggleScannerBip');
       if (!readerEl || typeof Html5Qrcode === 'undefined') {
