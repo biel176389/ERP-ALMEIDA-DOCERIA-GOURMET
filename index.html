@@ -2863,45 +2863,22 @@ ${baseConfig.cuidados}
     function viewBipagem() {
       return `
         <div class="card card-pad scan-box">
-          <h2>Saída Rápida por Bipagem</h2>
-          <p class="hint">Escaneie o QR Code da etiqueta com a câmera ou digite/leia o código com um leitor físico.</p>
-
-          <div class="field" style="max-width:320px;margin:18px auto 0;text-align:left;">
-            <label>Tipo de Operação</label>
-            <button type="button" id="btnBipTipo" class="bip-brown" onclick="abrirSeletorTipoBip()"><span id="bipTipoTexto">${TIPO_BIP_LABELS[BIPAGEM_TIPO] || 'Venda Avulsa'}</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M2 4l4 4 4-4"/></svg></button>
+          <h2>Bipagem de etiquetas</h2>
+          <p class="hint">A câmera será aberta automaticamente. Aponte para o QR Code da etiqueta.</p>
+          <div id="cameraReader" style="width:100%;max-width:420px;margin:18px auto 10px;"></div>
+          <div style="max-width:320px;margin:0 auto 14px;">
+            <button type="button" class="bip-brown center" id="btnToggleScannerBip" onclick="alternarScannerBipagem()">${scannerBipAtivo ? 'Desativar câmera' : 'Abrir câmera'}</button>
           </div>
-
-          <div class="field" style="max-width:320px;margin:16px auto 0;text-align:left;">
-            <label>Etiqueta</label>
-            <button type="button" class="bip-brown" onclick="abrirSeletorBip()"><span>Selecionar etiqueta</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M2 4l4 4 4-4"/></svg></button>
-          </div>
-
-          <details style="max-width:320px;margin:14px auto 16px;text-align:left;">
-            <summary class="hint" style="cursor:pointer;">Digitar o código ou usar leitor físico</summary>
-            <input type="text" id="bipInput" class="input scan-input" style="margin-top:8px;" placeholder="Código ex: PLH-TRAD-..." onkeydown="processarBip(event)" autocomplete="off">
+          <details style="max-width:360px;margin:12px auto;text-align:left;">
+            <summary class="hint" style="cursor:pointer;">Digitar código ou usar leitor físico</summary>
+            <input type="text" id="bipInput" class="input scan-input" style="margin-top:8px;" placeholder="Código da etiqueta" onkeydown="processarBip(event)" autocomplete="off">
           </details>
-
-          <div style="max-width:320px;margin:0 auto;">
-            <button type="button" class="bip-brown center" id="btnToggleScannerBip" onclick="alternarScannerBipagem()">${scannerBipAtivo ? 'Desativar Câmera' : 'Ativar Câmera'}</button>
-          </div>
-
-          <div id="cameraReader" style="margin:18px auto 0;"></div>
-
           <div id="bipConferencia">${bipConferenciaCard()}</div>
-
           <div class="divider"></div>
+          <h3 style="text-align:left;">Últimas bipagens</h3>
           <div class="table-wrap" style="text-align:left;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Data/Hora</th>
-                  <th>Código</th>
-                  <th>Tipo</th>
-                </tr>
-              </thead>
-              <tbody id="bipagemLogBody">
-                ${renderBipagemLogRows()}
-              </tbody>
+            <table><thead><tr><th>Data/Hora</th><th>Código</th><th>Tipo</th></tr></thead>
+              <tbody id="bipagemLogBody">${renderBipagemLogRows()}</tbody>
             </table>
           </div>
         </div>
@@ -3112,92 +3089,113 @@ ${baseConfig.cuidados}
       abrirModalConfirmacaoBipagem();
     }
 
+    let bipagemMultiplaAtiva = false;
+
+    function selecionarTipoBipModal(tipo) {
+      if (!bipagemPendente || !TIPO_BIP_LABELS[tipo]) return;
+      bipagemPendente.tipo = tipo;
+      abrirModalConfirmacaoBipagem();
+    }
+
     function abrirModalConfirmacaoBipagem() {
       const p = bipagemPendente;
       if (!p) return;
-      const tipoLabel = TIPO_BIP_LABELS[p.tipo] || p.tipo;
-      const infoComissao = p.tipo === 'venda'
+      const tipo = p.tipo || 'venda';
+      const codigoPartes = String(p.codigo || '').split('-');
+      const sequencia = codigoPartes[codigoPartes.length - 1] || '—';
+      const botoesTipo = Object.keys(TIPO_BIP_LABELS).map(k =>
+        `<button type="button" class="btn ${tipo === k ? 'btn-primary' : 'btn-secondary'}" style="flex:1;min-width:105px;" onclick="selecionarTipoBipModal('${k}')">${esc(TIPO_BIP_LABELS[k])}</button>`
+      ).join('');
+      const infoComissao = tipo === 'venda'
         ? (window.currentUserRole === 'admin'
-            ? '<p class="hint" style="margin-top:10px;">Registrada como venda direta do Administrador — sem desconto de comissão.</p>'
-            : `<p class="hint" style="margin-top:10px;">Será somada ao seu extrato de comissões (${comissaoAplicavel()}% de comissão sobre o valor).</p>`)
+            ? '<p class="hint" style="margin-top:8px;">Venda direta do administrador, sem desconto de comissão.</p>'
+            : `<p class="hint" style="margin-top:8px;">Comissão aplicada: ${comissaoAplicavel()}%.</p>`)
         : '';
-      const content = `
+      document.getElementById('modalRoot').innerHTML = `
         <div class="modal-backdrop" onclick="if(event.target.classList.contains('modal-backdrop')) cancelarBipagemPendente();">
-          <div class="modal" style="max-width:420px;">
+          <div class="modal" style="max-width:480px;width:calc(100% - 24px);">
             <div class="modal-head">
-              <h3>Confirmar Bipagem</h3>
+              <h3>Conferir etiqueta</h3>
               <button class="modal-close" onclick="cancelarBipagemPendente()">×</button>
             </div>
             <div class="modal-body">
-              <div style="text-align:center;margin-bottom:16px;">
-                <div style="font-family:'Fraunces',serif;font-size:20px;font-weight:600;">${esc(p.produto.nome)}</div>
-                <div class="mono" style="color:var(--muted);font-size:12.5px;margin-top:3px;">${esc(p.codigo)}</div>
+              <div style="text-align:center;margin-bottom:18px;">
+                <div style="font-family:'Fraunces',serif;font-size:21px;font-weight:600;">${esc(p.produto.nome)}</div>
+                <div class="mono" style="font-size:12px;color:var(--muted);margin-top:5px;word-break:break-all;">${esc(p.codigo)}</div>
               </div>
               <div class="field-row">
-                <div class="field"><label>Lote</label><div class="mono">${esc(p.producao.lote || '—')}</div></div>
-                <div class="field"><label>Validade</label><div class="mono">${fmtDate(p.producao.dataValidade)}</div></div>
+                <div class="field"><label>Produto</label><strong>${esc(p.produto.nome)}</strong></div>
+                <div class="field"><label>Lote</label><strong class="mono">${esc(p.producao.lote || '—')}</strong></div>
               </div>
               <div class="field-row">
-                <div class="field">
-                  <label>Preço (R$)${p.produto.preco !== undefined ? ` <span class="mono" style="font-weight:400;color:var(--muted);">padrão ${fmtMoney(p.produto.preco)}</span>` : ''}</label>
-                  <input type="number" id="bipPrecoAjustado" class="input" min="0" step="0.01" value="${Number(p.produto.preco).toFixed(2)}">
-                </div>
-                <div class="field"><label>Operação</label><div><span class="badge badge-muted">${esc(tipoLabel)}</span></div></div>
+                <div class="field"><label>Sequência da etiqueta</label><strong class="mono">${esc(sequencia)}</strong></div>
+                <div class="field"><label>Validade</label><strong>${fmtDate(p.producao.dataValidade)}</strong></div>
+              </div>
+              <div class="field" style="margin-top:12px;">
+                <label for="bipPrecoAjustado">Valor de venda (R$)</label>
+                <input type="number" id="bipPrecoAjustado" class="input" min="0" step="0.01" inputmode="decimal" value="${Math.max(0,Number(p.precoVenda ?? p.produto.preco) || 0).toFixed(2)}">
+                <small class="hint">O ajuste vale somente para esta bipagem; não altera o preço cadastrado.</small>
+              </div>
+              <div class="field" style="margin-top:16px;">
+                <label>Tipo de operação</label>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">${botoesTipo}</div>
               </div>
               ${infoComissao}
-              ${p.tipo === 'venda' ? '<p class="hint" style="margin-top:6px;">Alterar o preço aqui vale só para esta venda (ex.: desconto). O preço cadastrado do produto não muda.</p>' : ''}
+              <label style="display:flex;align-items:center;gap:10px;margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:10px;text-transform:none;cursor:pointer;">
+                <input type="checkbox" id="bipagemMultipla" ${bipagemMultiplaAtiva ? 'checked' : ''} onchange="bipagemMultiplaAtiva=this.checked" style="width:19px;height:19px;accent-color:var(--wine,#7a1f3d);">
+                <span><strong>Bipagem múltipla</strong><small class="hint" style="display:block;">Após confirmar, manter a câmera ativa para escanear a próxima etiqueta.</small></span>
+              </label>
             </div>
             <div class="modal-foot">
               <button class="btn btn-secondary" onclick="cancelarBipagemPendente()">Cancelar</button>
-              <button class="btn btn-primary" onclick="confirmarBipagemPendente()">Confirmar</button>
+              <button class="btn btn-primary" onclick="confirmarBipagemPendente()">Confirmar bipagem</button>
             </div>
           </div>
-        </div>
-      `;
-      document.getElementById('modalRoot').innerHTML = content;
+        </div>`;
     }
 
     function cancelarBipagemPendente() {
       bipagemPendente = null;
       fecharModalDirect();
+      if (bipagemMultiplaAtiva && window.ROUTE === 'bipagem') {
+        setTimeout(() => { if (!scannerBipAtivo) iniciarScannerBipagem(); }, 250);
+      }
     }
 
     function confirmarBipagemPendente() {
       const p = bipagemPendente;
       if (!p) return;
-      const { codigo, produto, item, tipo } = p;
-
+      const { codigo, produto, item } = p;
+      const tipo = p.tipo || 'venda';
       const precoInput = document.getElementById('bipPrecoAjustado');
-      const precoVenda = precoInput ? (Number(precoInput.value.replace(',', '.'))) : Number(produto.preco);
-      if (!Number.isFinite(precoVenda) || precoVenda <= 0) return toast('Informe um preço de venda maior que zero.', 'err');
-
-      // revalida na hora de confirmar, caso o item tenha sido baixado por
-      // outra aba/dispositivo entre o scan e a confirmação
+      const precoVenda = precoInput ? Number(String(precoInput.value).replace(',', '.')) : Number(produto.preco);
+      if (tipo === 'venda' && (!Number.isFinite(precoVenda) || precoVenda <= 0)) return toast('Informe um valor de venda maior que zero.', 'err');
       if (item.status && item.status !== 'disponivel') {
-        toast('Este item já foi baixado enquanto o modal estava aberto!', 'err');
+        toast('Esta etiqueta já foi baixada por outra operação.', 'err');
         bipagemPendente = null;
         fecharModalDirect();
         atualizarBipagemUI();
         return;
       }
 
-      produto.estoque = Math.max(0, produto.estoque - 1);
+      const vendaBipagem = tipo === 'venda' ? {
+        id: uid(),
+        data: nowISO(),
+        itens: [{ produtoId: produto.id, qty: 1, preco: precoVenda, custoUnitarioInsumos: window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produto.id) : null }],
+        origem: 'bipagem',
+        codigo,
+        localCanal: 'Bipagem / Campo',
+        vendedorUid: window.currentFirebaseUser?.uid || '',
+        vendedorEmail: window.currentFirebaseUser?.email || '',
+        comissaoPorcentagem: comissaoAplicavel(),
+        baixaPendente: window.currentUserRole === 'vendedor',
+        statusAcerto: 'pendente'
+      } : null;
+
+      produto.estoque = Math.max(0, (Number(produto.estoque) || 0) - 1);
       item.status = tipo === 'perda' ? 'perda' : (tipo === 'doacao' ? 'doado' : 'vendido');
 
-      if (tipo === 'venda') {
-        const vendaBipagem = {
-          id: uid(),
-          data: nowISO(),
-          itens: [{ produtoId: produto.id, qty: 1, preco: precoVenda, custoUnitarioInsumos: window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produto.id) : null }],
-          origem: 'bipagem',
-          codigo,
-          localCanal: 'Bipagem / Campo',
-          vendedorUid: window.currentFirebaseUser?.uid || '',
-          vendedorEmail: window.currentFirebaseUser?.email || '',
-          comissaoPorcentagem: comissaoAplicavel(),
-          baixaPendente: window.currentUserRole === 'vendedor',
-          statusAcerto: 'pendente'
-        };
+      if (vendaBipagem) {
         vendaBipagem.prolaboreValor = window.calcularProlaboreVenda ? window.calcularProlaboreVenda(vendaBipagem) : 0;
         vendaBipagem.prolaborePercentual = Number(DB.config && DB.config.pctProlaboreVenda) || 0;
         DB.vendas.push(vendaBipagem);
@@ -3205,23 +3203,23 @@ ${baseConfig.cuidados}
       }
 
       DB.scanlog.push({
-        id: uid(),
-        data: nowISO(),
-        codigo,
-        produtoId: produto.id,
-        tipo,
-        tipoLabel: TIPO_BIP_LABELS[tipo] || tipo
+        id: uid(), data: nowISO(), codigo, produtoId: produto.id,
+        tipo, tipoLabel: TIPO_BIP_LABELS[tipo] || tipo
       });
-
       persist('produtos', 'vendas', 'scanlog', 'producoes');
       atualizarBipagemUI();
 
-      if (tipo === 'venda') toast(`Venda registrada: ${produto.nome} (${fmtMoney(precoVenda)})`, 'ok');
-      else if (tipo === 'doacao') toast(`Doação registrada: ${produto.nome}`, 'ok');
-      else toast(`Perda/Avaria registrada: ${produto.nome}`, 'err');
-
       bipagemPendente = null;
       fecharModalDirect();
+      if (tipo === 'venda') toast(`Etiqueta bipada com sucesso! Venda de ${produto.nome}: ${fmtMoney(precoVenda)}`, 'ok');
+      else if (tipo === 'doacao') toast(`Etiqueta bipada com sucesso! Doação registrada: ${produto.nome}`, 'ok');
+      else toast(`Etiqueta bipada com sucesso! Perda registrada: ${produto.nome}`, 'ok');
+
+      if (bipagemMultiplaAtiva && window.ROUTE === 'bipagem') {
+        setTimeout(() => { if (!scannerBipAtivo) iniciarScannerBipagem(); }, 350);
+      } else {
+        pararScannerBipagem();
+      }
     }
 
     function processarBip(e) {
@@ -4241,7 +4239,7 @@ ${baseConfig.cuidados}
   }
   window.renderUserBar = renderUserBar;
   const MOBILE_GROUPS = {
-    operacao:{label:'Produção / Produtos',ids:['producao','produtos','estoque','etiquetas']},
+    operacao:{label:'Produção',ids:['producao','produtos','estoque','etiquetas']},
     financeiro:{label:'Financeiro',ids:['caixa','planejamento','relatorios','comissoes']}
   };
   let mobileGroupOpen='';
@@ -4290,6 +4288,7 @@ ${baseConfig.cuidados}
     if(window.ROUTE==='bipagem' && route!=='bipagem' && window.pararScannerBipagem) window.pararScannerBipagem();
     window.ROUTE=route;
     window.render();
+    if(route==='bipagem') window.setTimeout(()=>{ if(window.ROUTE==='bipagem' && !scannerBipAtivo) iniciarScannerBipagem(); },250);
     if(route==='etiquetas' && window.aplicarLayoutEtiquetaCSS) window.aplicarLayoutEtiquetaCSS();
   };
 
