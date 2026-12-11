@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Doce Gestão">
@@ -895,6 +895,75 @@ img,svg,canvas{max-width:100%}
  .relatorio-custos-view .stat{padding:14px}
  .relatorio-custos-view .stat .label{font-size:11px}
 }
+</style>
+
+<style id="almeida-mobile-webapp">
+/* Experiência mobile: navegação inferior, áreas de toque e conteúdo sem overflow */
+html{min-height:100%;-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{min-height:100dvh;overscroll-behavior-y:contain}
+button,.btn,.icon-btn,.nav-item,.top-nav button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+input,select,textarea{max-width:100%;scroll-margin-bottom:110px}
+#app{min-height:100dvh}
+@media(max-width:880px){
+  #app{min-height:100dvh}
+  .mobile-nav{display:none!important}
+  .top-nav{
+    position:fixed!important;top:auto!important;bottom:0!important;left:0;right:0;
+    z-index:1000;width:100%;min-height:64px;
+    padding:7px 10px max(7px,env(safe-area-inset-bottom))!important;
+    gap:5px!important;overflow-x:auto!important;overflow-y:hidden;
+    background:var(--surface)!important;border-top:1px solid var(--line);
+    border-bottom:0;box-shadow:0 -5px 22px rgba(40,25,16,.10)!important;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  }
+  .top-nav::-webkit-scrollbar{display:none}
+  .top-nav button{
+    flex:0 0 auto;min-width:62px;min-height:48px!important;
+    padding:7px 10px!important;display:flex;flex-direction:column;
+    justify-content:center;gap:3px;font-size:10px!important;
+    line-height:1.15;border-radius:10px;white-space:nowrap;
+  }
+  .top-nav button svg{width:19px!important;height:19px!important}
+  .top-nav .top-nav-spacer{display:none}
+  .top-nav button.theme-toggle,.top-nav button.top-nav-logout{min-width:58px}
+  .top-nav button.active{background:var(--wine-dark);color:#fff}
+  .main{min-height:100dvh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .content{padding-bottom:24px!important}
+  .topbar{padding-top:max(13px,env(safe-area-inset-top))}
+  #topbarActions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+  #topbarActions:empty{display:none!important}
+  #topbarActions .btn{width:100%;min-width:0;min-height:46px;white-space:normal}
+  .btn,.icon-btn{min-height:44px}
+  .icon-btn{min-width:44px}
+  .input,select,textarea{min-height:46px!important;font-size:16px!important}
+  .table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+  .table-wrap table{min-width:600px}
+  .modal-backdrop{align-items:flex-end!important;padding:0!important}
+  .modal{width:100%!important;max-width:100%!important;max-height:calc(94dvh - env(safe-area-inset-top))!important;border-radius:20px 20px 0 0!important}
+  .modal-body{overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .modal-foot{position:sticky;bottom:0;z-index:2;background:var(--surface)}
+  .toast-wrap{bottom:calc(78px + env(safe-area-inset-bottom))!important}
+  .card,.planning-panel{min-width:0}
+  .section-title{gap:10px;flex-wrap:wrap}
+}
+@media(max-width:480px){
+  .content{padding-left:10px!important;padding-right:10px!important}
+  .topbar{padding-left:12px!important;padding-right:12px!important}
+  .topbar h1{font-size:18px}
+  .card-pad{padding:13px}
+  .grid-4,.grid-3,.grid-2{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .stat{padding:12px}
+  .stat .value{font-size:clamp(18px,5vw,23px)}
+  .field-row{flex-direction:column;gap:0}
+  .field-row>.field{width:100%;min-width:0}
+  .modal-body{padding:14px 12px}
+}
+@media(max-width:360px){
+  .top-nav{padding-left:6px!important;padding-right:6px!important}
+  .top-nav button{min-width:56px;padding-inline:7px!important;font-size:9px!important}
+  .grid-4,.grid-3,.grid-2{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 
 </head>
