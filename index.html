@@ -2861,27 +2861,10 @@ ${baseConfig.cuidados}
     const TIPO_BIP_LABELS = { venda: 'Venda Avulsa', doacao: 'Doação', perda: 'Perda / Avaria' };
 
     function viewBipagem() {
+      // Tela dedicada: somente a imagem da câmera, sem cartões, histórico ou controles.
       return `
-        <div class="card card-pad scan-box">
-          <h2>Bipagem de etiquetas</h2>
-          <p class="hint">A câmera será aberta automaticamente. Aponte para o QR Code da etiqueta.</p>
-          <div id="cameraReader" style="width:100%;max-width:420px;margin:18px auto 10px;"></div>
-          <div style="max-width:320px;margin:0 auto 14px;">
-            <button type="button" class="bip-brown center" id="btnToggleScannerBip" onclick="alternarScannerBipagem()">${scannerBipAtivo ? 'Desativar câmera' : 'Abrir câmera'}</button>
-          </div>
-          <details style="max-width:360px;margin:12px auto;text-align:left;">
-            <summary class="hint" style="cursor:pointer;">Digitar código ou usar leitor físico</summary>
-            <input type="text" id="bipInput" class="input scan-input" style="margin-top:8px;" placeholder="Código da etiqueta" onkeydown="processarBip(event)" autocomplete="off">
-          </details>
-          <div id="bipConferencia">${bipConferenciaCard()}</div>
-          <div class="divider"></div>
-          <h3 style="text-align:left;">Últimas bipagens</h3>
-          <div class="table-wrap" style="text-align:left;">
-            <table><thead><tr><th>Data/Hora</th><th>Código</th><th>Tipo</th></tr></thead>
-              <tbody id="bipagemLogBody">${renderBipagemLogRows()}</tbody>
-            </table>
-          </div>
-        </div>
+        <div id="cameraReader" aria-label="Câmera para leitura de QR Code"
+          style="position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#000;z-index:9999;"></div>
       `;
     }
 
@@ -3240,7 +3223,6 @@ ${baseConfig.cuidados}
     function iniciarScannerBipagem() {
       if (scannerBipAtivo || html5QrScannerBip) return;
       const readerEl = document.getElementById('cameraReader');
-      const btn = document.getElementById('btnToggleScannerBip');
       if (!readerEl || typeof Html5Qrcode === 'undefined') {
         toast('Leitor de QR Code não disponível neste navegador', 'err');
         return;
@@ -3249,7 +3231,7 @@ ${baseConfig.cuidados}
         html5QrScannerBip = new Html5Qrcode('cameraReader');
         html5QrScannerBip.start(
           { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
+          { fps: 12, qrbox: false, aspectRatio: window.innerWidth / Math.max(window.innerHeight, 1) },
           (decodedText) => {
             const agora = Date.now();
             if (decodedText === ultimoScanCodigo && (agora - ultimoScanTempo) < 3000) return;
@@ -3260,7 +3242,6 @@ ${baseConfig.cuidados}
           () => {}
         ).then(() => {
           scannerBipAtivo = true;
-          if (btn) btn.textContent = 'Desativar Câmera';
         }).catch((err) => {
           toast('Não foi possível acessar a câmera: ' + err, 'err');
         });
@@ -3277,8 +3258,7 @@ ${baseConfig.cuidados}
           .catch(() => {}).finally(() => {
             html5QrScannerBip = null;
             scannerBipAtivo = false;
-            const btn = document.getElementById('btnToggleScannerBip');
-            if (btn) btn.textContent = 'Ativar Câmera';
+            
           });
       } else {
         scannerBipAtivo = false;
