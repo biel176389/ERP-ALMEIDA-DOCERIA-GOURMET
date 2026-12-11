@@ -965,6 +965,29 @@ input,select,textarea{max-width:100%;scroll-margin-bottom:110px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
+<style id="almeida-mobile-dock">
+.mobile-dock{display:none}
+@media(max-width:880px){
+ .top-nav{display:none!important}
+ .mobile-dock{position:fixed;left:0;right:0;bottom:0;z-index:1200;display:flex;align-items:center;justify-content:space-around;gap:2px;min-height:68px;padding:6px 5px max(7px,env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -5px 22px rgba(40,25,16,.13)}
+ .mobile-dock-item{position:relative;display:flex;flex:1 1 0;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px;border:0;border-radius:11px;background:transparent;color:var(--muted);font-size:9px;font-weight:600;line-height:1.1;white-space:nowrap}
+ .mobile-dock-item svg{width:20px;height:20px;flex:none}
+ .mobile-dock-item.active,.mobile-dock-item.has-active{color:var(--wine-dark);background:color-mix(in srgb,var(--wine-dark) 9%,transparent)}
+ .mobile-dock-group{position:relative;display:flex;flex:1 1 0;min-width:0;justify-content:center}
+ .mobile-dock-group .mobile-dock-item{width:100%}
+ .mobile-dock-item i{position:absolute;right:13%;top:7px;width:5px;height:5px;border-radius:50%;background:var(--wine-dark);opacity:0}
+ .mobile-dock-group.has-active .mobile-dock-item i{opacity:1}
+ .mobile-scan-button{display:flex;flex:0 0 54px;width:54px;height:54px;margin-top:-22px;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:3px solid var(--surface);border-radius:50%;background:var(--wine-dark);color:#fff;box-shadow:0 3px 12px rgba(50,25,15,.28);font-size:9px;font-weight:700}
+ .mobile-scan-button svg{width:23px;height:23px}
+ .mobile-dock-popover{display:none;position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);width:max-content;min-width:170px;max-width:220px;padding:7px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.18)}
+ .mobile-dock-group.is-open .mobile-dock-popover{display:grid;gap:3px}
+ .mobile-dock-subitem{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:var(--text);text-align:left;font-size:12px}
+ .mobile-dock-subitem svg{width:18px;height:18px;flex:none}
+ .mobile-dock-subitem.active{background:color-mix(in srgb,var(--wine-dark) 12%,transparent);color:var(--wine-dark);font-weight:700}
+ .main{padding-bottom:calc(86px + env(safe-area-inset-bottom))!important}
+ .toast-wrap{bottom:calc(90px + env(safe-area-inset-bottom))!important}
+}
+</style>
 
 </head>
 <body>
@@ -4215,20 +4238,47 @@ ${baseConfig.cuidados}
     if (desktopEl) desktopEl.textContent = email ? `${email} · ${label}` : 'Usuário Autenticado';
   }
   window.renderUserBar = renderUserBar;
+  const MOBILE_GROUPS = {
+    operacao:{label:'Produção / Produtos',ids:['producao','produtos','estoque','etiquetas']},
+    financeiro:{label:'Financeiro',ids:['caixa','planejamento','relatorios','comissoes']}
+  };
+  let mobileGroupOpen='';
+  function renderMobileDock(){
+    let dock=document.getElementById('mobileDock');
+    if(!dock){dock=document.createElement('div');dock.id='mobileDock';dock.className='mobile-dock';document.body.appendChild(dock);}
+    const items=allowedNav(),byId=id=>items.find(x=>x.id===id);
+    const groupButton=(key,icon)=>{const g=MOBILE_GROUPS[key],visible=g.ids.map(byId).filter(Boolean),active=visible.some(x=>window.ROUTE===x.id);if(!visible.length)return '';return `
+      <div class="mobile-dock-group ${active?'has-active':''} ${mobileGroupOpen===key?'is-open':''}">
+        <button type="button" class="mobile-dock-item ${active?'active':''}" data-mobile-group="${key}" aria-expanded="${mobileGroupOpen===key}">${icon}<span>${g.label}</span><i></i></button>
+        <div class="mobile-dock-popover">${visible.map(x=>`<button type="button" class="mobile-dock-subitem ${window.ROUTE===x.id?'active':''}" data-mobile-route="${x.id}">${x.icon()}<span>${x.label}</span></button>`).join('')}</div>
+      </div>`;};
+    const painel=byId('dashboard'),vendas=byId('vendas'),config=byId('config');
+    dock.innerHTML=`
+      ${painel?`<button type="button" class="mobile-dock-item ${window.ROUTE==='dashboard'?'active':''}" data-mobile-route="dashboard">${painel.icon()}<span>Painel</span></button>`:''}
+      ${groupButton('operacao',(window.iconBox||(()=>''))())}
+      ${vendas?`<button type="button" class="mobile-dock-item ${window.ROUTE==='vendas'?'active':''}" data-mobile-route="vendas">${vendas.icon()}<span>Vendas</span></button>`:''}
+      <button type="button" class="mobile-scan-button" data-mobile-scan aria-label="Abrir câmera para bipagem">${(window.iconScan||(()=>''))()}<span>Bipar</span></button>
+      ${groupButton('financeiro',(window.iconCash||(()=>''))())}
+      ${config?`<button type="button" class="mobile-dock-item ${window.ROUTE==='config'?'active':''}" data-mobile-route="config">${config.icon()}<span>Configuração</span></button>`:''}`;
+    dock.querySelectorAll('[data-mobile-route]').forEach(b=>b.onclick=()=>{mobileGroupOpen='';window.setRoute(b.dataset.mobileRoute);renderMobileDock();});
+    dock.querySelectorAll('[data-mobile-group]').forEach(b=>b.onclick=()=>{mobileGroupOpen=mobileGroupOpen===b.dataset.mobileGroup?'':b.dataset.mobileGroup;renderMobileDock();});
+    const scan=dock.querySelector('[data-mobile-scan]');if(scan)scan.onclick=()=>window.abrirBipagemMobile();
+  }
+  window.abrirBipagemMobile=function(){
+    mobileGroupOpen='';
+    window.setRoute('bipagem');
+    window.setTimeout(()=>{if(window.ROUTE==='bipagem'&&window.iniciarScannerBipagem)window.iniciarScannerBipagem();},250);
+  };
   window.renderNav = function(){
-    const items = allowedNav();
-    const html = items.map(it=>`<button type="button" class="${window.ROUTE===it.id?'active':''}" data-route="${it.id}" aria-current="${window.ROUTE===it.id?'page':'false'}">${it.icon()}<span>${it.label}</span></button>`).join('')
+    const items=allowedNav();
+    const html=items.map(it=>`<button type="button" class="${window.ROUTE===it.id?'active':''}" data-route="${it.id}" aria-current="${window.ROUTE===it.id?'page':'false'}">${it.icon()}<span>${it.label}</span></button>`).join('')
       + `<span class="top-nav-spacer"></span><button type="button" class="theme-toggle" onclick="window.alternarTema()" aria-label="Alternar tema">${document.documentElement.getAttribute("data-theme")==="dark"?"☀":"☾"}<span>${document.documentElement.getAttribute("data-theme")==="dark"?"Modo claro":"Modo escuro"}</span></button><button type="button" class="top-nav-logout" data-action="sair">${iconLogout()}<span>Sair</span></button>`;
     const top=document.getElementById('topNav');
-    if(top){
-      top.innerHTML=html;
-      top.querySelectorAll('button[data-route]').forEach(btn=>btn.onclick=()=>window.setRoute(btn.dataset.route));
-      const sair=top.querySelector('button[data-action="sair"]');
-      if(sair)sair.onclick=()=>{if(confirm('Deseja realmente sair da conta?'))window.fazerLogout();};
-    }
+    if(top){top.innerHTML=html;top.querySelectorAll('button[data-route]').forEach(btn=>btn.onclick=()=>window.setRoute(btn.dataset.route));const sair=top.querySelector('button[data-action="sair"]');if(sair)sair.onclick=()=>{if(confirm('Deseja realmente sair da conta?'))window.fazerLogout();};}
     const nav=document.getElementById('nav');
-    if(nav)nav.innerHTML=items.map(it=>`<button class="nav-item ${window.ROUTE===it.id?'active':''}" data-route="${it.id}">${it.icon()}<span>${it.label}</span></button>`).join('');
+    if(nav)nav.innerHTML=items.map(it=>`<button class="nav-item ${window.ROUTE===it.id?'active':''}" data-route="${it.id}">${it.icon()}${it.label}</button>`).join('');
     if(nav)nav.querySelectorAll('.nav-item').forEach(btn=>btn.onclick=()=>window.setRoute(btn.dataset.route));
+    renderMobileDock();
     renderUserBar();
   };
   // Menu mantido visível permanentemente para garantir acesso aos módulos.
