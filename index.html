@@ -609,6 +609,11 @@ console.log("Firebase e Autenticação inicializados com sucesso!");
   #saleCameraReader video, #cameraReader video { width: 100% !important; height: auto !important; border-radius: 12px; }
   #saleCameraReader-box, #cameraReader-box { width: 100% !important; max-width: 400px !important; margin: 0 auto !important; background: #000; border-radius: 12px; overflow: hidden; }
   #saleCameraReader-box video, #cameraReader-box video { width: 100% !important; height: auto !important; border-radius: 12px; }
+  /* Bipagem em tela cheia: o vídeo ocupa toda a tela, sem moldura ou caixa de leitura. */
+  #cameraReader #cameraReader-box { width:100vw !important; max-width:none !important; height:100dvh !important; margin:0 !important; border-radius:0 !important; }
+  #cameraReader #cameraReader__scan_region { width:100vw !important; height:100dvh !important; }
+  #cameraReader video { width:100vw !important; height:100dvh !important; max-width:none !important; object-fit:cover !important; border-radius:0 !important; }
+  #cameraReader canvas { display:none !important; }
 
   .recipe-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .recipe-header label { margin-bottom: 0; }
