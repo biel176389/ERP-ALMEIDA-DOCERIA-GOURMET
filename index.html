@@ -158,6 +158,8 @@ onAuthStateChanged(auth, async (user) => {
   } else {
     if (appScreen) appScreen.style.display = 'none';
     if (loginScreen) loginScreen.style.display = 'flex';
+    const mobileDock = document.getElementById('mobileDock');
+    if (mobileDock) mobileDock.remove();
     window.currentFirebaseUser = null;
     window.currentUserRole = 'vendedor';
     window.currentUserProfile = null;
@@ -3476,6 +3478,8 @@ ${baseConfig.cuidados}
       }
     }
 
+    window.pararScannerBipagem = pararScannerBipagem;
+
     function gerarQrDataUrl(texto) {
       try {
         const qr = qrcode(0, 'M');
@@ -4459,8 +4463,8 @@ ${baseConfig.cuidados}
   }
   window.abrirBipagemMobile=function(){
     mobileGroupOpen='';
+    // setRoute já inicia o scanner após renderizar a tela de bipagem.
     window.setRoute('bipagem');
-    window.setTimeout(()=>{if(window.ROUTE==='bipagem'&&window.iniciarScannerBipagem)window.iniciarScannerBipagem();},250);
   };
   window.renderNav = function(){
     const items=allowedNav();
