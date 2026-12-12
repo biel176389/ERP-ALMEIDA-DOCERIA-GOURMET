@@ -3456,7 +3456,16 @@ ${baseConfig.cuidados}
         ).then(() => {
           scannerBipAtivo = true;
         }).catch((err) => {
-          toast('Não foi possível acessar a câmera: ' + err, 'err');
+          // Libera a instância quando a permissão ou inicialização falhar,
+          // permitindo que o usuário tente novamente sem recarregar o sistema.
+          const scannerComFalha = html5QrScannerBip;
+          html5QrScannerBip = null;
+          scannerBipAtivo = false;
+          try { if (scannerComFalha) scannerComFalha.clear(); } catch (clearErr) {
+            console.warn('Não foi possível limpar o leitor após falha:', clearErr);
+          }
+          console.error('Falha ao iniciar câmera da bipagem:', err);
+          toast('Não foi possível acessar a câmera. Verifique a permissão e tente novamente.', 'err');
         });
       } catch (err) {
         toast('Erro ao iniciar o leitor de QR Code', 'err');
