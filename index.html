@@ -1900,6 +1900,11 @@ ${baseConfig.cuidados}
     function renderDashCharts() {
       const dash = window.__dash;
       if (!dash) return;
+      // Chart.js é carregado por CDN; se a rede bloquear o script, mantenha o dashboard funcional.
+      if (typeof window.Chart !== 'function') {
+        console.warn('Chart.js não foi carregado; os gráficos do dashboard foram ignorados.');
+        return;
+      }
 
       const fatCanvas = document.getElementById('chartFat');
       if (fatCanvas) {
