@@ -1345,7 +1345,6 @@ tr.editable-row td { transition:background .16s ease; }
       <div class="nav" id="nav"></div>
       <div class="nav-foot">
         <span id="currentUserEmail">carregando...</span>
-        <button class="btn-logout" onclick="window.fazerLogout()">Sair da Conta</button>
       </div>
     </nav>
     <div class="mobile-nav" id="mobileNav"></div>
@@ -1728,6 +1727,7 @@ ${baseConfig.cuidados}
     let BIPAGEM_TIPO = 'venda';
     let html5QrScannerBip = null;
     let scannerBipAtivo = false;
+    let scannerBipPromise = null;
     let ultimoScanCodigo = '';
     let ultimoScanTempo = 0;
 
@@ -1893,9 +1893,9 @@ ${baseConfig.cuidados}
     window.setPeriodoFiltro = function (key, f) {
       const st = PERIODO[key]; st.f = f;
       if (f === 'custom' && !st.de && !st.ate) { const h = todayISO(); st.de = h.slice(0, 8) + '01'; st.ate = h; }
-      render();
+      window.render();
     };
-    window.setPeriodoData = function (key, campo, v) { PERIODO[key][campo] = v; render(); };
+    window.setPeriodoData = function (key, campo, v) { PERIODO[key][campo] = v; window.render(); };
 
     function viewDashboard() {
       const hoje = todayISO();
@@ -3260,58 +3260,78 @@ ${baseConfig.cuidados}
       else iniciarScannerBipagem();
     }
 
-    function iniciarScannerBipagem() {
-      if (scannerBipAtivo || html5QrScannerBip) return;
+    function carregarBibliotecaQr() {
+      if (window.Html5Qrcode) return Promise.resolve(window.Html5Qrcode);
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+        script.onload = () => window.Html5Qrcode ? resolve(window.Html5Qrcode) : reject(new Error('Biblioteca QR carregou sem disponibilizar o leitor.'));
+        script.onerror = () => reject(new Error('Não foi possível carregar a biblioteca do leitor QR.'));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function iniciarScannerBipagem() {
+      if (scannerBipAtivo) return;
+      if (scannerBipPromise) return scannerBipPromise;
       const readerEl = document.getElementById('cameraReader');
-      if (!readerEl || typeof Html5Qrcode === 'undefined') {
-        toast('Leitor de QR Code não disponível neste navegador', 'err');
-        return;
-      }
-      try {
-        html5QrScannerBip = new Html5Qrcode('cameraReader');
-        html5QrScannerBip.start(
-          { facingMode: 'environment' },
-          { fps: 12, qrbox: false, aspectRatio: window.innerWidth / Math.max(window.innerHeight, 1) },
-          (decodedText) => {
+      if (!readerEl) return;
+      scannerBipPromise = (async () => {
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('A câmera exige HTTPS e suporte a acesso à câmera neste navegador.');
+          }
+          const Scanner = await carregarBibliotecaQr();
+          if (!readerEl.isConnected || document.getElementById('cameraReader') !== readerEl) return;
+          const scanner = new Scanner('cameraReader', { verbose: false });
+          html5QrScannerBip = scanner;
+          const config = { fps: 12, qrbox: (w,h) => ({ width: Math.max(180, Math.min(w,h,320)), height: Math.max(180, Math.min(w,h,320)) }), aspectRatio: 1 };
+          const onDecoded = decodedText => {
             const agora = Date.now();
             if (decodedText === ultimoScanCodigo && (agora - ultimoScanTempo) < 3000) return;
             ultimoScanCodigo = decodedText;
             ultimoScanTempo = agora;
             processarBipagemCodigo(decodedText);
-          },
-          () => {}
-        ).then(() => {
+          };
+          try {
+            await scanner.start({ facingMode: 'environment' }, config, onDecoded, () => {});
+          } catch (rearCameraError) {
+            const cameras = await Scanner.getCameras();
+            if (!cameras || !cameras.length) throw rearCameraError;
+            await scanner.start(cameras[0].id, config, onDecoded, () => {});
+          }
           scannerBipAtivo = true;
-        }).catch((err) => {
-          // Libera a instância quando a permissão ou inicialização falhar,
-          // permitindo que o usuário tente novamente sem recarregar o sistema.
-          const scannerComFalha = html5QrScannerBip;
+        } catch (err) {
+          const failedScanner = html5QrScannerBip;
           html5QrScannerBip = null;
           scannerBipAtivo = false;
-          try { if (scannerComFalha) scannerComFalha.clear(); } catch (clearErr) {
-            console.warn('Não foi possível limpar o leitor após falha:', clearErr);
+          if (failedScanner) {
+            try { if (failedScanner.isScanning) await failedScanner.stop(); } catch (_) {}
+            try { failedScanner.clear(); } catch (_) {}
           }
           console.error('Falha ao iniciar câmera da bipagem:', err);
-          toast('Não foi possível acessar a câmera. Verifique a permissão e tente novamente.', 'err');
-        });
-      } catch (err) {
-        toast('Erro ao iniciar o leitor de QR Code', 'err');
-      }
+          const msg = String(err && (err.message || err.name) || '');
+          toast(/permission|denied|notallowed/i.test(msg)
+            ? 'Permita o acesso à câmera nas configurações do navegador e tente novamente.'
+            : 'Não foi possível iniciar a câmera. Confirme a conexão HTTPS e tente novamente.', 'err');
+        } finally {
+          scannerBipPromise = null;
+        }
+      })();
+      return scannerBipPromise;
     }
 
     window.iniciarScannerBipagem = iniciarScannerBipagem;
 
-    function pararScannerBipagem() {
-      if (html5QrScannerBip) {
-        html5QrScannerBip.stop().then(() => html5QrScannerBip.clear())
-          .catch(() => {}).finally(() => {
-            html5QrScannerBip = null;
-            scannerBipAtivo = false;
-            
-          });
-      } else {
-        scannerBipAtivo = false;
+    async function pararScannerBipagem() {
+      const scanner = html5QrScannerBip;
+      html5QrScannerBip = null;
+      scannerBipAtivo = false;
+      if (!scanner) return;
+      try { if (scanner.isScanning) await scanner.stop(); } catch (err) {
+        console.warn('Falha ao parar a câmera:', err);
       }
+      try { scanner.clear(); } catch (_) {}
     }
 
     window.pararScannerBipagem = pararScannerBipagem;
@@ -3782,13 +3802,15 @@ ${baseConfig.cuidados}
 
     window.RELATORIO_SECAO = window.RELATORIO_SECAO || 'visao';
     window.setRelatorioSecao = function(secao) {
+      const permitidas = ['visao','vendas','custos','caixa','planejamento','despesas'];
+      if (!permitidas.includes(secao)) return;
       window.RELATORIO_SECAO = secao;
       window.RELATORIO_MODAL = true;
-      render();
+      window.render();
     };
     window.fecharRelatorioSecao = function() {
       window.RELATORIO_MODAL = false;
-      render();
+      window.render();
     };
     function viewRelatorios() {
       const st = PERIODO.relatorios || (PERIODO.relatorios = { f: '30', de: '', ate: '' });
@@ -4371,9 +4393,9 @@ ${baseConfig.cuidados}
   window.renderNav = function(){
     const items=allowedNav();
     const html=items.map(it=>`<button type="button" class="${window.ROUTE===it.id?'active':''}" data-route="${it.id}" aria-current="${window.ROUTE===it.id?'page':'false'}">${it.icon()}<span>${it.label}</span></button>`).join('')
-      + `<span class="top-nav-spacer"></span><button type="button" class="top-nav-logout" data-action="sair">${iconLogout()}<span>Sair</span></button>`;
+      + '';
     const top=document.getElementById('topNav');
-    if(top){top.innerHTML=html;top.querySelectorAll('button[data-route]').forEach(btn=>btn.onclick=()=>window.setRoute(btn.dataset.route));const sair=top.querySelector('button[data-action="sair"]');if(sair)sair.onclick=()=>{if(confirm('Deseja realmente sair da conta?'))window.fazerLogout();};}
+    if(top){top.innerHTML=html;top.querySelectorAll('button[data-route]').forEach(btn=>btn.onclick=()=>window.setRoute(btn.dataset.route));}
     const nav=document.getElementById('nav');
     if(nav)nav.innerHTML=items.map(it=>`<button class="nav-item ${window.ROUTE===it.id?'active':''}" data-route="${it.id}">${it.icon()}${it.label}</button>`).join('');
     if(nav)nav.querySelectorAll('.nav-item').forEach(btn=>btn.onclick=()=>window.setRoute(btn.dataset.route));
@@ -4385,6 +4407,7 @@ ${baseConfig.cuidados}
   window.setRoute = function(route){
     if(!can(route)) route = allowedNav()[0]?.id || 'produtos';
     if(window.ROUTE==='bipagem' && route!=='bipagem' && window.pararScannerBipagem) window.pararScannerBipagem();
+    if(window.ROUTE==='relatorios' && route!=='relatorios') window.RELATORIO_MODAL=false;
     window.ROUTE=route;
     window.render();
     if(route==='bipagem') window.setTimeout(()=>{ if(window.ROUTE==='bipagem' && !scannerBipAtivo) iniciarScannerBipagem(); },250);
@@ -5037,7 +5060,7 @@ ${baseConfig.cuidados}
     else if(window.ROUTE==='etiquetas') c.innerHTML=window.viewEtiquetas();
     else if(window.ROUTE==='relatorios') c.innerHTML=window.viewRelatorios();
     else if(window.ROUTE==='comissoes') { if(isAdmin() && !window.__usersCache.length) await carregarUsuarios(); c.innerHTML=window.viewComissoes(); }
-    else if(window.ROUTE==='config') c.innerHTML=window.viewConfig() + (isAdmin() ? await window.viewUsuarios() : '');
+    else if(window.ROUTE==='config') c.innerHTML=window.viewConfig() + (isAdmin() ? await window.viewUsuarios() : '') + `<div class="settings-logout card card-pad"><div><b>Sair da conta</b><p class="hint">Encerra sua sessão neste dispositivo.</p></div><button type="button" class="btn btn-secondary" onclick="if(confirm('Deseja realmente sair da conta?')) window.fazerLogout()">${iconLogout()} Sair da conta</button></div>`;
   };
 
   ['salvarInsumo','deletarInsumo','salvarProducao','deletarProducao','salvarConfig','salvarCaixa','deletarCaixa'].forEach(fn=>{
@@ -5174,5 +5197,23 @@ ${baseConfig.cuidados}
   document.addEventListener('keydown',event=>{if(event.key!=='Enter'&&event.key!==' ')return;const row=event.target.closest('[data-edit-kind]');if(!row||event.target.closest(ignore))return;event.preventDefault();openRow(row,event);});
 })();
 </script>
+
+<style id="almeida-final-desktop-scroll-reports">
+  html, body { height:auto!important; min-height:100%; overflow-y:auto!important; }
+  #app { height:auto!important; min-height:100vh; min-height:100dvh; overflow:visible!important; align-items:stretch; }
+  #app > .main { height:auto!important; min-height:100vh; min-height:100dvh; overflow:visible!important; }
+  #app .content { flex:0 0 auto; min-height:0; overflow-x:clip; overflow-y:visible!important; }
+  .settings-logout { margin:20px 0 8px; display:flex; align-items:center; justify-content:space-between; gap:16px; border-color:var(--line); }
+  .settings-logout p { margin:4px 0 0; }
+  .settings-logout button { display:inline-flex; align-items:center; gap:8px; }
+  .settings-logout svg { width:17px; height:17px; }
+  body:has(#cameraReader) .content { position:relative!important; inset:auto!important; width:100%!important; height:auto!important; min-height:0!important; padding:14px!important; margin:0 auto!important; max-width:1180px!important; overflow:visible!important; z-index:auto!important; }
+  body:has(#cameraReader) #cameraReader { position:relative!important; inset:auto!important; width:100%!important; height:min(58dvh,560px)!important; min-height:260px!important; max-width:760px!important; margin:14px auto!important; z-index:auto!important; }
+  body:has(#cameraReader) .topbar, body:has(#cameraReader) .mobile-dock { display:flex!important; }
+  @media(max-width:760px) {
+    .settings-logout { align-items:stretch; flex-direction:column; }
+    .settings-logout button { justify-content:center; min-height:44px; }
+  }
+</style>
 </body>
 </html>
