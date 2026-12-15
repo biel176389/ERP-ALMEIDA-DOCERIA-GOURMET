@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
@@ -1092,6 +1092,7 @@ input,select,textarea{font-size:16px!important;max-width:100%;min-width:0}
   .modal-body{max-height:calc(94dvh - 130px);max-height:calc(94svh - 130px);padding:14px 13px}
   .toast-wrap{bottom:calc(78px + env(safe-area-inset-bottom))!important}
   .chart-wrap{max-width:100%;overflow:hidden}
+.chart-fallback{display:block;width:100%;height:100%;color:var(--muted);overflow:visible}
   canvas{max-width:100%}
   /* Na bipagem, remover toda a interface e deixar apenas o vídeo. */
   body:has(#cameraReader) .topbar,
@@ -2016,13 +2017,47 @@ ${baseConfig.cuidados}
     }
 
     function renderDashCharts() {
-      if (typeof Chart === 'undefined') {
-        console.error('Chart.js não foi carregado; os gráficos do painel não podem ser renderizados.');
-        return;
-      }
       const dash = window.__dash;
       if (!dash) return;
-
+      if (typeof Chart === 'undefined') {
+        const renderSvg = (id, title, labels, values, color, horizontal=false) => {
+          const canvas=document.getElementById(id); if(!canvas) return;
+          const width=720, height=260, left=horizontal?170:40, right=14, top=14, bottom=36;
+          const plotW=width-left-right, plotH=height-top-bottom;
+          const nums=values.map(v=>Number.isFinite(Number(v))?Number(v):null);
+          const max=Math.max(1,...nums.filter(v=>v!==null)), min=Math.min(0,...nums.filter(v=>v!==null)), span=Math.max(1,max-min);
+          let shapes='';
+          if(horizontal){
+            const row=plotH/Math.max(1,labels.length);
+            labels.forEach((label,i)=>{const value=nums[i]||0,y=top+i*row+row*.18,bw=Math.max(1,plotW*value/max);
+              shapes+='<text x="'+(left-8)+'" y="'+(y+row*.52)+'" text-anchor="end" fill="currentColor" font-size="10">'+esc(String(label).slice(0,24))+'</text><rect x="'+left+'" y="'+y+'" width="'+bw+'" height="'+(row*.58)+'" rx="5" fill="'+color+'"/><text x="'+(left+bw+5)+'" y="'+(y+row*.52)+'" fill="currentColor" font-size="10">'+value+'</text>';});
+          }else{
+            for(let g=0;g<=3;g++){const y=top+plotH*g/3;shapes+='<line x1="'+left+'" y1="'+y+'" x2="'+(left+plotW)+'" y2="'+y+'" stroke="currentColor" opacity=".12"/>';}
+            let path='',open=false;
+            nums.forEach((value,i)=>{if(value===null){open=false;return;}const x=left+(nums.length<2?plotW/2:i*plotW/(nums.length-1)),y=top+plotH-((value-min)/span)*plotH;path+=(open?' L':'M')+x.toFixed(1)+' '+y.toFixed(1);open=true;shapes+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+color+'"/>';});
+            shapes+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+            const stride=Math.max(1,Math.ceil(labels.length/7));labels.forEach((label,i)=>{if(i%stride===0){const x=left+(labels.length<2?plotW/2:i*plotW/(labels.length-1));shapes+='<text x="'+x+'" y="'+(height-12)+'" text-anchor="middle" fill="currentColor" font-size="10">'+esc(String(label))+'</text>';}})
+          }
+          canvas.outerHTML='<svg id="'+id+'" class="chart-fallback" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(title)+'" xmlns="http://www.w3.org/2000/svg"><title>'+esc(title)+'</title>'+shapes+'</svg>';
+        };
+        renderSvg('chartFat','Faturamento por dia',dash.dayLabels,dash.dayTotals,'#8B5A3C');
+        renderSvg('chartTop','Produtos mais vendidos',dash.topProdutos.map(p=>p.nome),dash.topProdutos.map(p=>p.qty),'#C29A6B',true);
+        const cmp=document.getElementById('chartFCL');
+        if(cmp){
+          const w=720,h=260,left=42,right=12,top=14,bottom=36,pw=w-left-right,ph=h-top-bottom;
+          const series=[{label:'Faturamento',values:dash.dayTotals,color:'#C29A6B'},{label:'Custos',values:dash.dayCustos.map(v=>-v),color:'#B25E4A'},{label:'Resultado',values:dash.dayLucros,color:'#5E8C6D'}];
+          const finite=series.flatMap(s=>s.values).filter(v=>Number.isFinite(Number(v))).map(Number),max=Math.max(1,...finite),min=Math.min(0,...finite),span=Math.max(1,max-min);
+          let shapes='';
+          for(let g=0;g<=3;g++){const y=top+ph*g/3;shapes+='<line x1="'+left+'" y1="'+y+'" x2="'+(left+pw)+'" y2="'+y+'" stroke="currentColor" opacity=".12"/>';}
+          series.forEach(s=>{let path='',open=false;s.values.forEach((raw,i)=>{const v=Number.isFinite(Number(raw))?Number(raw):null;if(v===null){open=false;return;}const x=left+(s.values.length<2?pw/2:i*pw/(s.values.length-1)),y=top+ph-((v-min)/span)*ph;path+=(open?' L':'M')+x.toFixed(1)+' '+y.toFixed(1);open=true;});shapes+='<path d="'+path+'" fill="none" stroke="'+s.color+'" stroke-width="2.2"/>';});
+          const stride=Math.max(1,Math.ceil(dash.dayLabels.length/7));dash.dayLabels.forEach((label,i)=>{if(i%stride===0){const x=left+(dash.dayLabels.length<2?pw/2:i*pw/(dash.dayLabels.length-1));shapes+='<text x="'+x+'" y="'+(h-24)+'" text-anchor="middle" fill="currentColor" font-size="10">'+esc(String(label))+'</text>';}});series.forEach((s,i)=>{shapes+='<circle cx="'+(210+i*125)+'" cy="'+(h-8)+'" r="4" fill="'+s.color+'"/><text x="'+(219+i*125)+'" y="'+(h-4)+'" fill="currentColor" font-size="10">'+s.label+'</text>';});
+          cmp.outerHTML='<svg id="chartFCL" class="chart-fallback" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Faturamento, custos e resultado por dia" xmlns="http://www.w3.org/2000/svg"><title>Faturamento, custos e resultado por dia</title>'+shapes+'</svg>';
+        }
+        renderSvg('chartMargem','Margem diária',dash.dayLabels,dash.dayMargem,'#5E8C6D');
+        renderSvg('chartTicket','Ticket médio diário',dash.dayLabels,dash.dayTicket,'#8B5A3C');
+        renderSvg('chartOrigem','Origem das vendas',['Manual','Bipagem'],[dash.vendasManual,dash.vendasBipagem],'#B25E4A',true);
+        return;
+      }
       const fatCanvas = document.getElementById('chartFat');
       if (fatCanvas) {
         destroyDashChart('fat');
@@ -2775,6 +2810,259 @@ ${baseConfig.cuidados}
         </div>
       `;
     }
+// Campo "Vendedor" (somente administrador): padrão = usuário logado
+    function campoVendedorVenda(venda) {
+      if (window.currentUserRole !== 'admin' || !window.destinosVenda) return '';
+      const lista = window.destinosVenda().slice();
+      const meuUid = window.currentFirebaseUser?.uid || '';
+      const atual = venda ? (venda.vendedorUid || '') : meuUid;
+      if (atual && !lista.some(u => u.uid === atual)) lista.push({ uid: atual, email: venda?.vendedorEmail || atual, role: 'vendedor' });
+      const bloqueado = !!venda && venda.statusAcerto === 'quitado';
+      const semDono = atual === '' ? '<option value="" selected>— sem vendedor definido —</option>' : '';
+      const opts = lista.map(u => `<option value="${esc(u.uid)}" ${u.uid === atual ? 'selected' : ''}>${esc(u.email || u.uid)}${u.uid === meuUid ? ' (você)' : ''}</option>`).join('');
+      const aviso = bloqueado ? '<p class="hint" style="margin-top:6px">Venda já quitada: desfaça a quitação em Comissões / Acertos para trocar o vendedor.</p>' : '';
+      return `<div class="field"><label>Vendedor</label><select id="vendaVendedor" class="input" ${bloqueado ? 'disabled' : ''}>${semDono}${opts}</select>${aviso}</div>`;
+    }
+
+    function modalVenda(id = null) {
+      const venda = id ? DB.vendas.find(v => v.id === id) : null;
+      const item = venda ? (venda.itens || [])[0] : null;
+      const produtoInicial = findProduto(item ? item.produtoId : ((DB.produtos[0] || {}).id || ''));
+      if (!DB.produtos.length) return toast('Cadastre um produto antes de registrar uma venda.', 'err');
+      const content = `
+        <div class="modal-backdrop" onclick="fecharModal(event)">
+          <div class="modal">
+            <div class="modal-head">
+              <h3>${venda ? 'Editar Venda' : 'Nova Venda Manual'}</h3>
+              <button class="modal-close" onclick="fecharModalDirect()">×</button>
+            </div>
+            <div class="modal-body">
+              ${venda && venda.codigo ? `<p class="hint">Vinculada ao código de etiqueta <b>${esc(venda.codigo)}</b>. Editar aqui corrige os dados da venda; para liberar o item novamente, exclua a venda em vez de editá-la.</p>` : ''}
+              <div class="field">
+                <label>Produto</label>
+                <select id="vendaProdutoId" class="input" onchange="atualizarEtiquetasVenda();atualizarPrecoVendaPadrao()">
+                  ${DB.produtos.map(p => `<option value="${p.id}" ${item && item.produtoId === p.id ? 'selected' : ''}>${esc(p.nome)} - ${fmtMoney(p.preco)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field">
+                <label>Valor unitário da venda (R$)</label>
+                <input type="number" min="0" step="0.01" id="vendaPreco" class="input" value="${Number(item ? item.preco : (produtoInicial && produtoInicial.preco)) || 0}">
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Quantidade</label>
+                  <input type="number" min="1" step="1" id="vendaQtd" class="input" value="${item ? item.qty : 1}">
+                </div>
+                <div class="field">
+                  <label>Data/Hora</label>
+                  <input type="datetime-local" id="vendaDataHora" class="input" value="${isoToDatetimeLocal(venda ? venda.data : nowISO())}">
+                </div>
+              </div>
+              <div class="field">
+                <label>Local / Canal de Venda</label>
+                <input type="text" id="vendaCanal" class="input" value="${esc(venda?.localCanal || 'Venda de campo')}" placeholder="Ex.: Praça, porta a porta, evento...">
+              </div>
+              ${campoVendedorVenda(venda)}
+              ${caixaEtiquetasVenda(venda)}
+            </div>
+            <div class="modal-foot">
+              <button class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button>
+              <button class="btn btn-primary" onclick="salvarVenda('${id || ''}')">${venda ? 'Salvar Alterações' : 'Finalizar Venda'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalRoot').innerHTML = content;
+    }
+
+    // Escolha opcional das etiquetas na venda manual
+    function etiquetasParaVenda(produtoId, venda) {
+      const meus = new Set(venda && Array.isArray(venda.etiquetasBaixadas) ? venda.etiquetasBaixadas : []);
+      const out = [];
+      (DB.producoes || []).filter(pr => pr.produtoId === produtoId)
+        .slice().sort((a, b) => String(a.dataValidade || '').localeCompare(String(b.dataValidade || '')))
+        .forEach(pr => (pr.itens || []).forEach(it => {
+          if (!it.status || it.status === 'disponivel' || meus.has(it.codigo)) out.push({ it, pr, meu: meus.has(it.codigo) });
+        }));
+      return out;
+    }
+    function listaEtiquetasVenda(produtoId, venda) {
+      const lista = etiquetasParaVenda(produtoId, venda);
+      if (!lista.length) return '<p class="hint">Sem etiquetas disponíveis para este produto.</p>';
+      return '<div style="max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;">' + lista.map(e =>
+        `<label style="display:flex;gap:8px;align-items:center;padding:4px 2px;margin:0;text-transform:none;cursor:pointer;"><input type="checkbox" class="chk-etq-venda" value="${esc(e.it.codigo)}" ${e.meu ? 'checked' : ''} onchange="contarEtiquetasVenda()" style="width:18px;height:18px;accent-color:var(--wine,#7a1f3d);"><span class="mono">${esc(e.it.codigo)}</span><span class="hint">val. ${fmtDate(e.pr.dataValidade)}</span></label>`
+      ).join('') + '</div>';
+    }
+    function caixaEtiquetasVenda(venda) {
+      if (venda && (venda.origem === 'bipagem' || !Array.isArray(venda.etiquetasBaixadas))) return '';
+      const produtoId = venda ? (venda.itens[0] || {}).produtoId : ((DB.produtos[0] || {}).id || '');
+      return `<div class="field" id="vendaEtiquetasBox" data-venda="${venda ? esc(venda.id) : ''}">
+        <label>Etiquetas vendidas</label>
+        <div id="vendaEtiquetasLista">${listaEtiquetasVenda(produtoId, venda)}</div>
+      </div>`;
+    }
+    function atualizarEtiquetasVenda() {
+      const box = document.getElementById('vendaEtiquetasBox');
+      const sel = document.getElementById('vendaProdutoId');
+      if (!box || !sel) return;
+      const venda = box.dataset.venda ? DB.vendas.find(v => v.id === box.dataset.venda) : null;
+      document.getElementById('vendaEtiquetasLista').innerHTML = listaEtiquetasVenda(sel.value, venda);
+    }
+    function atualizarPrecoVendaPadrao() {
+      const produto = findProduto(document.getElementById('vendaProdutoId')?.value);
+      const campo = document.getElementById('vendaPreco');
+      if (produto && campo) campo.value = Math.max(0, Number(produto.preco) || 0).toFixed(2);
+    }
+    function contarEtiquetasVenda() {
+      const n = document.querySelectorAll('.chk-etq-venda:checked').length;
+      const q = document.getElementById('vendaQtd');
+      if (q && n > 0) q.value = n;
+    }
+    function etiquetasDaVenda(v) {
+      const c = (v.origem === 'bipagem' && v.codigo) ? [v.codigo] : (Array.isArray(v.etiquetasBaixadas) ? v.etiquetasBaixadas : []);
+      if (!c.length) return '';
+      const txt = c.length > 3 ? c.slice(0, 3).join(', ') + ' +' + (c.length - 3) : c.join(', ');
+      return `<br><small class="mono" style="opacity:.65;">${esc(txt)}</small>`;
+    }
+
+    // Vendas manuais também dão baixa nas etiquetas (as de validade mais próxima primeiro)
+    function baixarEtiquetasDoProduto(produtoId, qty, escolhidas) {
+      const cods = [];
+      (escolhidas || []).forEach(c => {
+        if (cods.length >= qty) return;
+        const a = findItemByCode(c);
+        if (a && a.item && a.producao.produtoId === produtoId && (!a.item.status || a.item.status === 'disponivel')) {
+          a.item.status = 'vendido'; cods.push(a.item.codigo);
+        }
+      });
+      const prods = (DB.producoes || []).filter(pr => pr.produtoId === produtoId)
+        .slice().sort((x, y) => String(x.dataValidade || '').localeCompare(String(y.dataValidade || '')));
+      for (const pr of prods) {
+        for (const it of (pr.itens || [])) {
+          if (cods.length >= qty) return cods;
+          if (!it.status || it.status === 'disponivel') { it.status = 'vendido'; cods.push(it.codigo); }
+        }
+      }
+      return cods;
+    }
+    function devolverEtiquetas(cods) {
+      (cods || []).forEach(c => { const a = findItemByCode(c); if (a && a.item) a.item.status = 'disponivel'; });
+    }
+
+    function salvarVenda(id) {
+      const produtoId = document.getElementById('vendaProdutoId').value;
+      const escolhidas = [...document.querySelectorAll('.chk-etq-venda:checked')].map(c => c.value);
+      const qtdEl = document.getElementById('vendaQtd');
+      const qty = qtdEl ? (qtdEl.value === '' ? NaN : Number(qtdEl.value)) : (escolhidas.length || 1);
+      const dataHoraEl = document.getElementById('vendaDataHora');
+      const produto = findProduto(produtoId);
+      const precoRaw = document.getElementById('vendaPreco')?.value ?? '';
+      const preco = precoRaw === '' ? NaN : Number(precoRaw);
+      if (!produto || !Number.isInteger(qty) || qty <= 0) return toast('Informe um produto e uma quantidade inteira maior que zero.', 'err');
+      if (!Number.isFinite(preco) || preco < 0) return toast('Informe um valor unitário válido, igual ou maior que zero.', 'err');
+
+      if (qtdEl && escolhidas.length && escolhidas.length !== qty) return toast('Você marcou ' + escolhidas.length + ' etiqueta(s), mas a quantidade é ' + qty + '. Ajuste a quantidade ou as etiquetas marcadas.', 'err');
+
+      const selVendedor = document.getElementById('vendaVendedor');
+      const destUid = selVendedor && !selVendedor.disabled ? selVendedor.value : '';
+      const destUser = destUid && window.destinosVenda ? window.destinosVenda().find(u => u.uid === destUid) : null;
+
+      if (id) {
+        const idx = DB.vendas.findIndex(v => v.id === id);
+        if (idx === -1) return toast('Venda não encontrada', 'err');
+        const vendaAntiga = DB.vendas[idx];
+        const itemAntigo = (vendaAntiga.itens || [])[0] || {};
+        const creditoEstoque = itemAntigo.produtoId === produtoId ? (Number(itemAntigo.qty) || 0) : 0;
+        if ((Number(produto.estoque) || 0) + creditoEstoque < qty) return toast('Estoque insuficiente de ' + produto.nome + '. Disponível para esta operação: ' + ((Number(produto.estoque) || 0) + creditoEstoque) + ' unidade(s).', 'err');
+        const rastreiaEtiquetas = vendaAntiga.origem !== 'bipagem' && Array.isArray(vendaAntiga.etiquetasBaixadas);
+        if (rastreiaEtiquetas) devolverEtiquetas(vendaAntiga.etiquetasBaixadas);
+        (Array.isArray(vendaAntiga.itens) ? vendaAntiga.itens : []).forEach(it => {
+          const p = findProduto(it.produtoId);
+          if (p) p.estoque = (Number(p.estoque) || 0) + (Number(it.qty) || 0);
+        });
+        produto.estoque = (Number(produto.estoque) || 0) - qty;
+
+        const novasEtiquetas = rastreiaEtiquetas ? baixarEtiquetasDoProduto(produtoId, qty, escolhidas) : null;
+        const trocouVendedor = !!destUser && destUser.uid !== (vendaAntiga.vendedorUid || '');
+        const mesmoProduto = itemAntigo.produtoId === produtoId;
+        const itemAtualizado = { produtoId, qty, preco };
+        if (mesmoProduto && Object.prototype.hasOwnProperty.call(itemAntigo, 'custoUnitarioInsumos')) itemAtualizado.custoUnitarioInsumos = itemAntigo.custoUnitarioInsumos;
+        else if (!mesmoProduto) itemAtualizado.custoUnitarioInsumos = window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produtoId) : null;
+        DB.vendas[idx] = {
+          ...vendaAntiga,
+          data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : vendaAntiga.data,
+          itens: [itemAtualizado],
+          ...(novasEtiquetas ? { etiquetasBaixadas: novasEtiquetas } : {}),
+          localCanal: document.getElementById('vendaCanal')?.value?.trim() || vendaAntiga.localCanal || 'Venda de campo',
+          vendedorUid: trocouVendedor ? destUser.uid : (vendaAntiga.vendedorUid || window.currentFirebaseUser?.uid || ''),
+          vendedorEmail: trocouVendedor ? (destUser.email || '') : (vendaAntiga.vendedorEmail || window.currentFirebaseUser?.email || ''),
+          ...(trocouVendedor ? { comissaoPorcentagem: Number(window.taxaComissaoUsuario(destUser)) } : (vendaAntiga.comissaoPorcentagem !== undefined && vendaAntiga.comissaoPorcentagem !== null ? { comissaoPorcentagem: Number(vendaAntiga.comissaoPorcentagem) } : {})),
+          statusAcerto: vendaAntiga.statusAcerto || 'pendente'
+        };
+        DB.vendas[idx].prolaboreValor = window.calcularProlaboreVenda ? window.calcularProlaboreVenda(DB.vendas[idx]) : 0;
+        DB.vendas[idx].prolaborePercentual = Number(DB.config && DB.config.pctProlaboreVenda) || 0;
+        if (window.salvarVendaFirestore) window.salvarVendaFirestore(DB.vendas[idx]);
+
+        persist('produtos', 'vendas', 'producoes');
+        fecharModalDirect();
+        window.render();
+        toast('Venda atualizada com sucesso!', 'ok');
+        return;
+      }
+
+      if ((Number(produto.estoque) || 0) < qty) return toast('Estoque insuficiente de ' + produto.nome + '. Disponível: ' + (Number(produto.estoque) || 0) + ' unidade(s).', 'err');
+      produto.estoque = (Number(produto.estoque) || 0) - qty;
+
+      const etiquetasBaixadas = baixarEtiquetasDoProduto(produtoId, qty, escolhidas);
+      const custoUnitarioSnapshot = window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produtoId) : null;
+      const vendaNova = {
+        id: uid(),
+        data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : nowISO(),
+        itens: [{ produtoId, qty, preco, custoUnitarioInsumos: custoUnitarioSnapshot }],
+        origem: 'manual',
+        etiquetasBaixadas,
+        baixaPendente: window.currentUserRole === 'vendedor',
+        localCanal: document.getElementById('vendaCanal')?.value?.trim() || 'Venda de campo',
+        vendedorUid: destUser ? destUser.uid : (window.currentFirebaseUser?.uid || ''),
+        vendedorEmail: destUser ? (destUser.email || '') : (window.currentFirebaseUser?.email || ''),
+        comissaoPorcentagem: destUser ? Number(window.taxaComissaoUsuario(destUser)) : comissaoAplicavel(),
+        statusAcerto: 'pendente'
+      };
+      vendaNova.prolaboreValor = window.calcularProlaboreVenda ? window.calcularProlaboreVenda(vendaNova) : 0;
+      vendaNova.prolaborePercentual = Number(DB.config && DB.config.pctProlaboreVenda) || 0;
+      DB.vendas.push(vendaNova);
+      if (window.salvarVendaFirestore) window.salvarVendaFirestore(vendaNova);
+
+      persist('produtos', 'vendas', 'producoes');
+      fecharModalDirect();
+      window.render();
+      toast('Venda registrada com sucesso!', 'ok');
+    }
+
+    function deletarVenda(id) {
+      const venda = DB.vendas.find(v => v.id === id);
+      if (!venda) return;
+      if (!confirm('Deseja excluir esta venda? O estoque do(s) produto(s) será devolvido.')) return;
+
+      (Array.isArray(venda.itens) ? venda.itens : []).forEach(it => {
+        const p = findProduto(it.produtoId);
+        if (p) p.estoque = p.estoque + it.qty;
+      });
+
+      if (Array.isArray(venda.etiquetasBaixadas)) devolverEtiquetas(venda.etiquetasBaixadas);
+
+      if (venda.origem === 'bipagem' && venda.codigo) {
+        const achado = findItemByCode(venda.codigo);
+        if (achado && achado.item) achado.item.status = 'disponivel';
+      }
+
+      DB.vendas = DB.vendas.filter(v => v.id !== id);
+      persist('produtos', 'vendas', 'producoes');
+      window.render();
+      toast('Venda excluída e estoque devolvido!', 'ok');
+    }
+
+
     function renderCaixaCharts() {
       const dash = window.__caixa;
       if (!dash) return;
@@ -3812,6 +4100,28 @@ ${baseConfig.cuidados}
       window.RELATORIO_MODAL = false;
       window.render();
     };
+    function extratoCaixa() {
+      const lista = [];
+      (DB.vendas || []).forEach(v => {
+        if (window.vendaAguardandoAcerto && window.vendaAguardandoAcerto(v)) return;
+        lista.push({
+          id: 'venda-' + v.id,
+          data: window.vendaDataCaixa ? window.vendaDataCaixa(v) : vendaDia(v),
+          tipo: 'entrada',
+          categoria: 'Vendas',
+          descricao: (Array.isArray(v.itens) ? v.itens : []).map(it => { const p = findProduto(it.produtoId); return it.qty + 'x ' + (p ? p.nome : '—'); }).join(', '),
+          valor: vendasFaturamento(v),
+          origem: 'venda'
+        });
+      });
+      (DB.caixa || []).forEach(c => lista.push({ ...c, origem: 'manual' }));
+      (window.lancamentosComissaoCaixa ? window.lancamentosComissaoCaixa() : []).forEach(c => lista.push(c));
+      lista.sort((a, b) => a.data < b.data ? -1 : (a.data > b.data ? 1 : 0));
+      let acc = Number(DB.config && DB.config.saldoInicialCaixa) || 0;
+      lista.forEach(l => { acc += (l.tipo === 'entrada' ? Number(l.valor || 0) : -Number(l.valor || 0)); l.saldoAcumulado = acc; });
+      return lista;
+    }
+
     function viewRelatorios() {
       const st = PERIODO.relatorios || (PERIODO.relatorios = { f: '30', de: '', ate: '' });
       const secao = window.RELATORIO_SECAO || 'visao';
@@ -3983,7 +4293,6 @@ ${baseConfig.cuidados}
     window.viewProdutos = viewProdutos;
     window.viewEstoque = viewEstoque;
     window.viewVendas = viewVendas;
-    window.viewCaixa = viewCaixa;
     window.viewProducao = viewProducao;
     window.viewBipagem = viewBipagem;
     window.abrirSeletorBip = abrirSeletorBip;
@@ -5199,10 +5508,11 @@ ${baseConfig.cuidados}
 </script>
 
 <style id="almeida-final-desktop-scroll-reports">
-  html, body { height:auto!important; min-height:100%; overflow-y:auto!important; }
-  #app { height:auto!important; min-height:100vh; min-height:100dvh; overflow:visible!important; align-items:stretch; }
-  #app > .main { height:auto!important; min-height:100vh; min-height:100dvh; overflow:visible!important; }
-  #app .content { flex:0 0 auto; min-height:0; overflow-x:clip; overflow-y:visible!important; }
+  html { height:auto!important; min-height:100%; overflow-x:hidden!important; overflow-y:auto!important; }
+  body { height:auto!important; min-height:100%; overflow-x:hidden!important; overflow-y:visible!important; }
+  #app { display:flex; height:auto!important; max-height:none!important; min-height:100vh; min-height:100dvh; overflow:visible!important; align-items:stretch; }
+  #app > .main { display:flex; flex:1 1 auto; width:auto; height:auto!important; max-height:none!important; min-height:100vh; min-height:100dvh; overflow:visible!important; }
+  #app .content { flex:0 0 auto; min-height:0; height:auto!important; max-height:none!important; overflow-x:clip; overflow-y:visible!important; }
   .settings-logout { margin:20px 0 8px; display:flex; align-items:center; justify-content:space-between; gap:16px; border-color:var(--line); }
   .settings-logout p { margin:4px 0 0; }
   .settings-logout button { display:inline-flex; align-items:center; gap:8px; }
