@@ -1903,7 +1903,7 @@ ${baseConfig.cuidados}
             </article>
           </div>
 
-          <details class="dashboard-more">
+          <details class="dashboard-more" open>
             <summary><span><b>Análises complementares</b><small>Custos, margem, ticket médio e origem das vendas</small></span><span class="dashboard-more-toggle">＋</span></summary>
             <div class="dashboard-extra-grid">
               <article class="card dashboard-panel dashboard-panel-v2">
@@ -4066,8 +4066,8 @@ ${baseConfig.cuidados}
           <section class="card card-pad" style="margin-bottom:16px">
             <h3>Aparência</h3>
             <p class="hint">Escolha o modo de exibição. As paletas serão ajustadas após sua escolha.</p>
-            <button type="button" id="configThemeButton" class="btn btn-secondary" onclick="window.alternarTema()">Usar modo noite</button>
-            <span id="configThemeStatus" class="hint" style="margin-left:10px"></span>
+            <button type="button" id="configThemeButton" class="btn btn-secondary" onclick="window.alternarTema()">${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Usar modo dia' : 'Usar modo noite'}</button>
+            <span id="configThemeStatus" class="hint" style="margin-left:10px">${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Modo noite ativo' : 'Modo dia ativo'}</span>
           </section>
           <h3>Configurações da Empresa</h3>
           <div class="divider"></div>
@@ -4192,9 +4192,9 @@ ${baseConfig.cuidados}
   };
   const MODULE_LABELS = {
     dashboard:'Painel', estoque:'Estoque & Insumos', produtos:'Produtos',
-    producao:'Produção', vendas:'Vendas', caixa:'Fluxo de Caixa',
+    producao:'Produção', vendas:'Vendas',
     bipagem:'Bipagem', etiquetas:'Etiquetas', relatorios:'Relatórios',
-    comissoes:'Comissões / Acertos', planejamento:'Planejamento Financeiro',
+    comissoes:'Comissões / Acertos',
     config:'Configurações'
   };
   window.currentUserRole = window.currentUserRole || 'vendedor';
@@ -4592,8 +4592,8 @@ ${baseConfig.cuidados}
   const titles = {
     dashboard:['Painel','Visão operacional do negócio'], estoque:['Estoque & Insumos','Matérias-primas e níveis de estoque'],
     produtos:['Produtos','Consulta de produtos e preços'], producao:['Produção','Lotes produzidos e etiquetas'], vendas:['Vendas','Registre vendas manuais'],
-    caixa:['Fluxo de Caixa','Entradas, saídas e saldo do negócio'], bipagem:['Bipagem','Saída rápida de itens por QR Code'], etiquetas:['Etiquetas','Gere e reimprima etiquetas'],
-    relatorios:['Relatórios','Indicadores e desempenho'], comissoes:['Comissões / Acertos','Transparência de ganhos e prestações de contas'], planejamento:['Planejamento Financeiro','Organização do dinheiro, reservas e metas'],
+    bipagem:['Bipagem','Saída rápida de itens por QR Code'], etiquetas:['Etiquetas','Gere e reimprima etiquetas'],
+    relatorios:['Relatórios','Indicadores e desempenho'], comissoes:['Comissões / Acertos','Transparência de ganhos e prestações de contas'],
     config:['Configurações','Dados da empresa, usuários e comissões']
   };
 
@@ -5131,7 +5131,7 @@ ${baseConfig.cuidados}
           ${item('Estoque de produtos',b.estProdutos,0,'Produtos com ficha técnica completa')}
           <div class="planning-row"><b>Capital de giro estimado</b><b>${money(b.capital)}</b></div>
         </div>
-        <p class="planning-foot">Os valores realizados de capital de giro e reservas são informados manualmente conforme o dinheiro efetivamente separado; atualizar esses campos não movimenta o caixa. Distribuições planejadas não são lançamentos de despesa nem transferências bancárias. Compras continuam registradas no Fluxo de Caixa. ${r.incompletas?'⚠ '+r.incompletas+' venda(s) com custo incompleto ficaram fora do cálculo da margem.':''} Os percentuais são definidos em Configurações.</p>
+        <p class="planning-foot">O realizado de capital de giro e reservas é atualizado automaticamente pelas saídas no fluxo de caixa categorizadas como “Capital de giro”, “Reserva de segurança” ou “Reserva de expansão”. ${r.incompletas?'⚠ '+r.incompletas+' venda(s) com custo incompleto ficaram fora do cálculo da margem.':''} Os percentuais são definidos em Configurações.</p>
       </div>`;
   };
   window.salvarRealizadoPlanejamento=function(){
@@ -5235,7 +5235,6 @@ ${baseConfig.cuidados}
     else if(window.ROUTE==='etiquetas') c.innerHTML=window.viewEtiquetas();
     else if(window.ROUTE==='relatorios') c.innerHTML=window.viewRelatorios();
     else if(window.ROUTE==='comissoes') { if(isAdmin() && !window.__usersCache.length) await carregarUsuarios(); c.innerHTML=window.viewComissoes(); }
-    else if(window.ROUTE==='planejamento') c.innerHTML=window.viewPlanejamentoFinanceiro();
     else if(window.ROUTE==='config') c.innerHTML=window.viewConfig() + (isAdmin() ? await window.viewUsuarios() : '');
   };
 
