@@ -1281,6 +1281,13 @@ html, body { height:auto; min-height:100%; overflow-y:auto!important; }
 .checkbox-cell-inline { display:inline-flex!important;width:auto;min-height:34px;margin:3px 5px 3px 0!important;padding:5px 9px!important;vertical-align:middle; }
 @media(prefers-reduced-motion:reduce) { .checkbox-cell { transition:none; } }
 </style>
+<style id="editable-table-rows">
+tr.editable-row { cursor:pointer; }
+tr.editable-row:hover td { background:var(--wine-light); }
+tr.editable-row:focus-visible td { outline:2px solid var(--wine);outline-offset:-2px; }
+tr.editable-row td { transition:background .16s ease; }
+@media(prefers-reduced-motion:reduce) { tr.editable-row td { transition:none; } }
+</style>
 </head>
 <body>
 
@@ -2088,14 +2095,13 @@ ${baseConfig.cuidados}
       const rows = DB.insumos.map(ins => {
         const isLow = insumoLowStock(ins);
         return `
-          <tr class="${isLow ? 'low-stock-row' : ''}">
+          <tr class="${isLow ? 'low-stock-row' : ''} ${window.currentUserRole === 'admin' ? 'editable-row' : ''}" data-edit-kind="${window.currentUserRole === 'admin' ? 'insumo' : ''}" data-edit-id="${window.currentUserRole === 'admin' ? esc(ins.id) : ''}" tabindex="${window.currentUserRole === 'admin' ? '0' : '-1'}">
             <td><b>${esc(ins.nome)}</b></td>
             <td><span class="mono">${ins.estoque} ${esc(ins.unidade)}</span></td>
             <td><span class="mono">${ins.estoqueMin} ${esc(ins.unidade)}</span></td>
             <td>${fmtMoney(ins.custo)}</td>
             <td>${isLow ? '<span class="badge badge-danger">Baixo</span>' : '<span class="badge badge-ok">Normal</span>'}</td>
             <td style="text-align:right;">
-              <button class="icon-btn" onclick="modalInsumo('${ins.id}')">✏️ Edit</button>
               <button class="icon-btn" onclick="deletarInsumo('${ins.id}')">🗑️</button>
             </td>
           </tr>
@@ -2225,14 +2231,13 @@ ${baseConfig.cuidados}
         const custoFichaTxt = custoFicha !== null ? fmtMoney(custoFicha) : '—';
         const custoUnitTxt = custoUnit !== null ? `${fmtMoney(custoUnit)}/un (rende ${rendimento})` : (temReceita ? 'ficha incompleta' : 'sem ficha técnica');
         return `
-          <tr>
+          <tr class="${window.currentUserRole === 'admin' && !vendedor ? 'editable-row' : ''}" data-edit-kind="${window.currentUserRole === 'admin' && !vendedor ? 'produto' : ''}" data-edit-id="${window.currentUserRole === 'admin' && !vendedor ? esc(p.id) : ''}" tabindex="${window.currentUserRole === 'admin' && !vendedor ? '0' : '-1'}">
             <td><b>${esc(p.nome)}</b><br><small class="mono">${esc(p.sku)}</small></td>
             <td>${esc(p.categoria || 'Geral')}</td>
             <td>${fmtMoney(p.preco)}</td>
             ${vendedor ? '' : `<td>${custoFichaTxt}<br><small class="mono" style="opacity:.65;">${custoUnitTxt}</small></td>`}
             <td><span class="mono">${p.estoque} un</span></td>
             ${vendedor ? '' : `<td style="text-align:right;">
-              <button class="icon-btn" onclick="modalProduto('${p.id}')">✏️ Edit</button>
               <button class="icon-btn" onclick="deletarProduto('${p.id}')">🗑️</button>
             </td>`}
           </tr>
@@ -2411,14 +2416,13 @@ ${baseConfig.cuidados}
 
     function viewProducao() {
       const rows = DB.producoes.map(p => `
-        <tr>
+        <tr class="${window.currentUserRole === 'admin' ? 'editable-row' : ''}" data-edit-kind="${window.currentUserRole === 'admin' ? 'producao' : ''}" data-edit-id="${window.currentUserRole === 'admin' ? esc(p.id) : ''}" tabindex="${window.currentUserRole === 'admin' ? '0' : '-1'}">
           <td><span class="mono">${esc(p.lote)}</span></td>
           <td><b>${esc((findProduto(p.produtoId) || {}).nome || '—')}</b></td>
           <td><span class="mono">${p.quantidade} un</span></td>
           <td>${fmtDate(p.dataFabricacao)}</td>
           <td>${fmtDate(p.dataValidade)}</td>
           <td style="text-align:right;">
-            <button class="icon-btn" onclick="modalProducao('${p.id}')">✏️ Edit</button>
             <button class="icon-btn" onclick="deletarProducao('${p.id}')">🗑️</button>
           </td>
         </tr>
@@ -2681,352 +2685,17 @@ ${baseConfig.cuidados}
 
     function viewVendas() {
       const lista = DB.vendas.slice().sort((a, b) => (a.data < b.data ? 1 : (a.data > b.data ? -1 : 0)));
-      const rows = lista.map(v => `
-        <tr>
+      const rows = lista.map(v => {
+        const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
+        return `
+        <tr class="${podeEditarVenda ? 'editable-row' : ''}" data-edit-kind="${podeEditarVenda ? 'venda' : ''}" data-edit-id="${podeEditarVenda ? esc(v.id) : ''}" tabindex="${podeEditarVenda ? '0' : '-1'}">
           <td><span class="mono">${fmtDateTime(v.data)}</span></td>
           <td>${(Array.isArray(v.itens) ? v.itens : []).map(i => `${i.qty}x ${(findProduto(i.produtoId)||{}).nome||'—'}`).join(', ')}${etiquetasDaVenda(v)}</td>
           <td><b>${fmtMoney(vendasFaturamento(v))}</b></td>
           <td>${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
-          <td style="text-align:right;">
-            ${(window.currentUserRole === 'vendedor' && v.baixaPendente === false) ? '' : `<button class="icon-btn" onclick="modalVenda('${v.id}')">✏️ Edit</button>
-            <button class="icon-btn" onclick="deletarVenda('${v.id}')">🗑️</button>`}
-          </td>
+          <td style="text-align:right;">${podeEditarVenda ? `<button class="icon-btn" onclick="deletarVenda('${v.id}')">🗑️</button>` : ''}</td>
         </tr>
-      `).join('');
-
-      return `
-        <div class="card card-pad">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Data/Hora</th>
-                  <th>Itens</th>
-                  <th>Total Venda</th>
-                  <th>Origem</th>
-                  <th style="text-align:right;">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rows.length ? rows : '<tr><td colspan="5" class="empty">Nenhuma venda realizada.</td></tr>'}
-              </tbody>
-            </table>
-          </div>
-        </div>
       `;
-    }
-
-    // Campo "Vendedor" (somente administrador): padrão = usuário logado
-    function campoVendedorVenda(venda) {
-      if (window.currentUserRole !== 'admin' || !window.destinosVenda) return '';
-      const lista = window.destinosVenda().slice();
-      const meuUid = window.currentFirebaseUser?.uid || '';
-      const atual = venda ? (venda.vendedorUid || '') : meuUid;
-      if (atual && !lista.some(u => u.uid === atual)) lista.push({ uid: atual, email: venda?.vendedorEmail || atual, role: 'vendedor' });
-      const bloqueado = !!venda && venda.statusAcerto === 'quitado';
-      const semDono = atual === '' ? '<option value="" selected>— sem vendedor definido —</option>' : '';
-      const opts = lista.map(u => `<option value="${esc(u.uid)}" ${u.uid === atual ? 'selected' : ''}>${esc(u.email || u.uid)}${u.uid === meuUid ? ' (você)' : ''}</option>`).join('');
-      const aviso = bloqueado ? '<p class="hint" style="margin-top:6px">Venda já quitada: desfaça a quitação em Comissões / Acertos para trocar o vendedor.</p>' : '';
-      return `<div class="field"><label>Vendedor</label><select id="vendaVendedor" class="input" ${bloqueado ? 'disabled' : ''}>${semDono}${opts}</select>${aviso}</div>`;
-    }
-
-    function modalVenda(id = null) {
-      const venda = id ? DB.vendas.find(v => v.id === id) : null;
-      const item = venda ? venda.itens[0] : null;
-      const produtoSelecionado = findProduto(item?.produtoId || DB.produtos[0]?.id);
-      const precoInicial = item ? Number(item.preco) || 0 : Number(produtoSelecionado?.preco) || 0;
-      const content = `
-        <div class="modal-backdrop" onclick="fecharModal(event)">
-          <div class="modal">
-            <div class="modal-head">
-              <h3>${venda ? 'Editar Venda' : 'Nova Venda Manual'}</h3>
-              <button class="modal-close" onclick="fecharModalDirect()">×</button>
-            </div>
-            <div class="modal-body">
-              ${venda && venda.codigo ? `<p class="hint">Vinculada ao código de etiqueta <b>${esc(venda.codigo)}</b>. Editar aqui corrige os dados da venda; para liberar o item novamente, exclua a venda em vez de editá-la.</p>` : ''}
-              <div class="field">
-                <label>Produto</label>
-                <select id="vendaProdutoId" class="input" onchange="atualizarEtiquetasVenda();atualizarPrecoVendaManual()">
-                  ${DB.produtos.map(p => `<option value="${p.id}" ${item && item.produtoId === p.id ? 'selected' : ''}>${esc(p.nome)} - ${fmtMoney(p.preco)}</option>`).join('')}
-                </select>
-              </div>
-              <div class="field">
-                <label for="vendaPreco">Valor unitário de venda (R$)</label>
-                <input type="number" min="0" step="0.01" id="vendaPreco" class="input" value="${precoInicial.toFixed(2)}" inputmode="decimal">
-              </div>
-              ${venda ? `<div class="field-row">
-                <div class="field">
-                  <label>Quantidade</label>
-                  <input type="number" min="1" step="1" id="vendaQtd" class="input" value="${item ? item.qty : 1}">
-                </div>
-                <div class="field">
-                  <label>Data/Hora</label>
-                  <input type="datetime-local" id="vendaDataHora" class="input" value="${isoToDatetimeLocal(venda ? venda.data : nowISO())}">
-                </div>
-              </div>
-              <div class="field">
-                <label>Local / Canal de Venda</label>
-                <input type="text" id="vendaCanal" class="input" value="${esc(venda?.localCanal || 'Venda de campo')}" placeholder="Ex.: Praça, porta a porta, evento...">
-              </div>` : ''}
-              ${campoVendedorVenda(venda)}
-              ${caixaEtiquetasVenda(venda)}
-            </div>
-            <div class="modal-foot">
-              <button class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button>
-              <button class="btn btn-primary" onclick="salvarVenda('${id || ''}')">${venda ? 'Salvar Alterações' : 'Finalizar Venda'}</button>
-            </div>
-          </div>
-        </div>
-      `;
-      document.getElementById('modalRoot').innerHTML = content;
-    }
-
-    // Escolha opcional das etiquetas na venda manual
-    function etiquetasParaVenda(produtoId, venda) {
-      const meus = new Set(venda && Array.isArray(venda.etiquetasBaixadas) ? venda.etiquetasBaixadas : []);
-      const out = [];
-      (DB.producoes || []).filter(pr => pr.produtoId === produtoId)
-        .slice().sort((a, b) => String(a.dataValidade || '').localeCompare(String(b.dataValidade || '')))
-        .forEach(pr => (pr.itens || []).forEach(it => {
-          if (!it.status || it.status === 'disponivel' || meus.has(it.codigo)) out.push({ it, pr, meu: meus.has(it.codigo) });
-        }));
-      return out;
-    }
-    function listaEtiquetasVenda(produtoId, venda) {
-      const lista = etiquetasParaVenda(produtoId, venda);
-      if (!lista.length) return '<p class="hint">Sem etiquetas disponíveis para este produto.</p>';
-      return '<div style="max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;">' + lista.map(e =>
-        `<label style="display:flex;gap:8px;align-items:center;padding:4px 2px;margin:0;text-transform:none;cursor:pointer;"><input type="checkbox" class="chk-etq-venda" value="${esc(e.it.codigo)}" ${e.meu ? 'checked' : ''} onchange="contarEtiquetasVenda()" style="width:18px;height:18px;accent-color:var(--wine,#7a1f3d);"><span class="mono">${esc(e.it.codigo)}</span><span class="hint">val. ${fmtDate(e.pr.dataValidade)}</span></label>`
-      ).join('') + '</div>';
-    }
-    function caixaEtiquetasVenda(venda) {
-      if (venda && (venda.origem === 'bipagem' || !Array.isArray(venda.etiquetasBaixadas))) return '';
-      const produtoId = venda ? (venda.itens[0] || {}).produtoId : ((DB.produtos[0] || {}).id || '');
-      return `<div class="field" id="vendaEtiquetasBox" data-venda="${venda ? esc(venda.id) : ''}">
-        <label>Etiquetas vendidas</label>
-        <div id="vendaEtiquetasLista">${listaEtiquetasVenda(produtoId, venda)}</div>
-      </div>`;
-    }
-    function atualizarEtiquetasVenda() {
-      const box = document.getElementById('vendaEtiquetasBox');
-      const sel = document.getElementById('vendaProdutoId');
-      if (!box || !sel) return;
-      const venda = box.dataset.venda ? DB.vendas.find(v => v.id === box.dataset.venda) : null;
-      document.getElementById('vendaEtiquetasLista').innerHTML = listaEtiquetasVenda(sel.value, venda);
-    }
-    function contarEtiquetasVenda() {
-      const n = document.querySelectorAll('.chk-etq-venda:checked').length;
-      const q = document.getElementById('vendaQtd');
-      if (q && n > 0) q.value = n;
-    }
-    function etiquetasDaVenda(v) {
-      const c = (v.origem === 'bipagem' && v.codigo) ? [v.codigo] : (Array.isArray(v.etiquetasBaixadas) ? v.etiquetasBaixadas : []);
-      if (!c.length) return '';
-      const txt = c.length > 3 ? c.slice(0, 3).join(', ') + ' +' + (c.length - 3) : c.join(', ');
-      return `<br><small class="mono" style="opacity:.65;">${esc(txt)}</small>`;
-    }
-
-    // Vendas manuais também dão baixa nas etiquetas (as de validade mais próxima primeiro)
-    function baixarEtiquetasDoProduto(produtoId, qty, escolhidas) {
-      const cods = [];
-      (escolhidas || []).forEach(c => {
-        if (cods.length >= qty) return;
-        const a = findItemByCode(c);
-        if (a && a.item && a.producao.produtoId === produtoId && (!a.item.status || a.item.status === 'disponivel')) {
-          a.item.status = 'vendido'; cods.push(a.item.codigo);
-        }
-      });
-      const prods = (DB.producoes || []).filter(pr => pr.produtoId === produtoId)
-        .slice().sort((x, y) => String(x.dataValidade || '').localeCompare(String(y.dataValidade || '')));
-      for (const pr of prods) {
-        for (const it of (pr.itens || [])) {
-          if (cods.length >= qty) return cods;
-          if (!it.status || it.status === 'disponivel') { it.status = 'vendido'; cods.push(it.codigo); }
-        }
-      }
-      return cods;
-    }
-    function devolverEtiquetas(cods) {
-      (cods || []).forEach(c => { const a = findItemByCode(c); if (a && a.item) a.item.status = 'disponivel'; });
-    }
-
-    function atualizarPrecoVendaManual() {
-      const produto = findProduto(document.getElementById('vendaProdutoId')?.value);
-      const input = document.getElementById('vendaPreco');
-      if (produto && input) input.value = (Number(produto.preco) || 0).toFixed(2);
-    }
-
-    function salvarVenda(id) {
-      const produtoId = document.getElementById('vendaProdutoId').value;
-      const escolhidas = [...document.querySelectorAll('.chk-etq-venda:checked')].map(c => c.value);
-      const qtdEl = document.getElementById('vendaQtd');
-      const qty = qtdEl ? (qtdEl.value === '' ? NaN : Number(qtdEl.value)) : (escolhidas.length || 1);
-      const dataHoraEl = document.getElementById('vendaDataHora');
-      const produto = findProduto(produtoId);
-      const precoRaw = document.getElementById('vendaPreco')?.value ?? '';
-      const precoVenda = precoRaw === '' ? NaN : Number(String(precoRaw).replace(',', '.'));
-      if (!produto || !Number.isInteger(qty) || qty <= 0) return toast('Informe um produto e uma quantidade inteira maior que zero.', 'err');
-      if (!Number.isFinite(precoVenda) || precoVenda < 0) return toast('Informe um valor unitário válido, igual ou maior que zero.', 'err');
-
-      if (qtdEl && escolhidas.length && escolhidas.length !== qty) return toast('Você marcou ' + escolhidas.length + ' etiqueta(s), mas a quantidade é ' + qty + '. Ajuste a quantidade ou as etiquetas marcadas.', 'err');
-
-      const selVendedor = document.getElementById('vendaVendedor');
-      const destUid = selVendedor && !selVendedor.disabled ? selVendedor.value : '';
-      const destUser = destUid && window.destinosVenda ? window.destinosVenda().find(u => u.uid === destUid) : null;
-
-      if (id) {
-        const idx = DB.vendas.findIndex(v => v.id === id);
-        if (idx === -1) return toast('Venda não encontrada', 'err');
-        const vendaAntiga = DB.vendas[idx];
-        const itemAntigo = (vendaAntiga.itens || [])[0] || {};
-        const creditoEstoque = itemAntigo.produtoId === produtoId ? (Number(itemAntigo.qty) || 0) : 0;
-        if ((Number(produto.estoque) || 0) + creditoEstoque < qty) return toast('Estoque insuficiente de ' + produto.nome + '. Disponível para esta operação: ' + ((Number(produto.estoque) || 0) + creditoEstoque) + ' unidade(s).', 'err');
-        const rastreiaEtiquetas = vendaAntiga.origem !== 'bipagem' && Array.isArray(vendaAntiga.etiquetasBaixadas);
-        if (rastreiaEtiquetas) devolverEtiquetas(vendaAntiga.etiquetasBaixadas);
-        (Array.isArray(vendaAntiga.itens) ? vendaAntiga.itens : []).forEach(it => {
-          const p = findProduto(it.produtoId);
-          if (p) p.estoque = (Number(p.estoque) || 0) + (Number(it.qty) || 0);
-        });
-        produto.estoque = (Number(produto.estoque) || 0) - qty;
-
-        const novasEtiquetas = rastreiaEtiquetas ? baixarEtiquetasDoProduto(produtoId, qty, escolhidas) : null;
-        const trocouVendedor = !!destUser && destUser.uid !== (vendaAntiga.vendedorUid || '');
-        const mesmoProduto = itemAntigo.produtoId === produtoId;
-        const itemAtualizado = { produtoId, qty, preco: precoVenda };
-        if (mesmoProduto && Object.prototype.hasOwnProperty.call(itemAntigo, 'custoUnitarioInsumos')) itemAtualizado.custoUnitarioInsumos = itemAntigo.custoUnitarioInsumos;
-        else if (!mesmoProduto) itemAtualizado.custoUnitarioInsumos = window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produtoId) : null;
-        DB.vendas[idx] = {
-          ...vendaAntiga,
-          data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : vendaAntiga.data,
-          itens: [itemAtualizado],
-          ...(novasEtiquetas ? { etiquetasBaixadas: novasEtiquetas } : {}),
-          localCanal: document.getElementById('vendaCanal')?.value?.trim() || vendaAntiga.localCanal || 'Venda de campo',
-          vendedorUid: trocouVendedor ? destUser.uid : (vendaAntiga.vendedorUid || window.currentFirebaseUser?.uid || ''),
-          vendedorEmail: trocouVendedor ? (destUser.email || '') : (vendaAntiga.vendedorEmail || window.currentFirebaseUser?.email || ''),
-          ...(trocouVendedor ? { comissaoPorcentagem: Number(window.taxaComissaoUsuario(destUser)) } : (vendaAntiga.comissaoPorcentagem !== undefined && vendaAntiga.comissaoPorcentagem !== null ? { comissaoPorcentagem: Number(vendaAntiga.comissaoPorcentagem) } : {})),
-          statusAcerto: vendaAntiga.statusAcerto || 'pendente'
-        };
-        DB.vendas[idx].prolaboreValor = window.calcularProlaboreVenda ? window.calcularProlaboreVenda(DB.vendas[idx]) : 0;
-        DB.vendas[idx].prolaborePercentual = Number(DB.config && DB.config.pctProlaboreVenda) || 0;
-        if (window.salvarVendaFirestore) window.salvarVendaFirestore(DB.vendas[idx]);
-
-        persist('produtos', 'vendas', 'producoes');
-        fecharModalDirect();
-        render();
-        toast('Venda atualizada com sucesso!', 'ok');
-        return;
-      }
-
-      if ((Number(produto.estoque) || 0) < qty) return toast('Estoque insuficiente de ' + produto.nome + '. Disponível: ' + (Number(produto.estoque) || 0) + ' unidade(s).', 'err');
-      produto.estoque = (Number(produto.estoque) || 0) - qty;
-
-      const etiquetasBaixadas = baixarEtiquetasDoProduto(produtoId, qty, escolhidas);
-      const custoUnitarioSnapshot = window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produtoId) : null;
-      const vendaNova = {
-        id: uid(),
-        data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : nowISO(),
-        itens: [{ produtoId, qty, preco: precoVenda, custoUnitarioInsumos: custoUnitarioSnapshot }],
-        origem: 'manual',
-        etiquetasBaixadas,
-        baixaPendente: window.currentUserRole === 'vendedor',
-        localCanal: document.getElementById('vendaCanal')?.value?.trim() || 'Venda de campo',
-        vendedorUid: destUser ? destUser.uid : (window.currentFirebaseUser?.uid || ''),
-        vendedorEmail: destUser ? (destUser.email || '') : (window.currentFirebaseUser?.email || ''),
-        comissaoPorcentagem: destUser ? Number(window.taxaComissaoUsuario(destUser)) : comissaoAplicavel(),
-        statusAcerto: 'pendente'
-      };
-      vendaNova.prolaboreValor = window.calcularProlaboreVenda ? window.calcularProlaboreVenda(vendaNova) : 0;
-      vendaNova.prolaborePercentual = Number(DB.config && DB.config.pctProlaboreVenda) || 0;
-      DB.vendas.push(vendaNova);
-      if (window.salvarVendaFirestore) window.salvarVendaFirestore(vendaNova);
-
-      persist('produtos', 'vendas', 'producoes');
-      fecharModalDirect();
-      render();
-      toast('Venda registrada com sucesso!', 'ok');
-    }
-
-    function deletarVenda(id) {
-      const venda = DB.vendas.find(v => v.id === id);
-      if (!venda) return;
-      if (!confirm('Deseja excluir esta venda? O estoque do(s) produto(s) será devolvido.')) return;
-
-      (Array.isArray(venda.itens) ? venda.itens : []).forEach(it => {
-        const p = findProduto(it.produtoId);
-        if (p) p.estoque = p.estoque + it.qty;
-      });
-
-      if (Array.isArray(venda.etiquetasBaixadas)) devolverEtiquetas(venda.etiquetasBaixadas);
-
-      if (venda.origem === 'bipagem' && venda.codigo) {
-        const achado = findItemByCode(venda.codigo);
-        if (achado && achado.item) achado.item.status = 'disponivel';
-      }
-
-      DB.vendas = DB.vendas.filter(v => v.id !== id);
-      persist('produtos', 'vendas', 'producoes');
-      render();
-      toast('Venda excluída e estoque devolvido!', 'ok');
-    }
-
-    function extratoCaixa() {
-      const lista = [];
-      DB.vendas.forEach(v => {
-        // Venda de vendedor ainda sem acerto: o dinheiro não chegou à loja, então não entra no caixa
-        if (window.vendaAguardandoAcerto && window.vendaAguardandoAcerto(v)) return;
-        lista.push({
-          id: 'venda-' + v.id,
-          data: window.vendaDataCaixa ? window.vendaDataCaixa(v) : vendaDia(v),
-          tipo: 'entrada',
-          categoria: 'Vendas',
-          descricao: (Array.isArray(v.itens) ? v.itens : []).map(it => { const p = findProduto(it.produtoId); return it.qty + 'x ' + (p ? p.nome : '—'); }).join(', '),
-          valor: vendasFaturamento(v),
-          origem: 'venda'
-        });
-      });
-      DB.caixa.forEach(c => lista.push({ ...c, origem: 'manual' }));
-      (window.lancamentosComissaoCaixa ? window.lancamentosComissaoCaixa() : []).forEach(c => lista.push(c));
-
-      lista.sort((a, b) => a.data < b.data ? -1 : (a.data > b.data ? 1 : 0));
-
-      let acc = Number(DB.config && DB.config.saldoInicialCaixa) || 0;
-      lista.forEach(l => { acc += (l.tipo === 'entrada' ? Number(l.valor || 0) : -Number(l.valor || 0)); l.saldoAcumulado = acc; });
-      return lista;
-    }
-
-    function viewCaixa() {
-      const extrato = extratoCaixa();
-      const saldoTotal = extrato.length ? extrato[extrato.length - 1].saldoAcumulado : (Number(DB.config && DB.config.saldoInicialCaixa) || 0);
-      const minCx = extrato.reduce((m, l) => (l.data && (!m || l.data < m)) ? l.data : m, '');
-      const days = periodDaysFiltro(PERIODO.caixa, minCx);
-      const lblPer = periodoLabel(PERIODO.caixa, days);
-      const startPeriodo = days[0];
-      const endPeriodo = days[days.length - 1];
-      const linhasExtrato = extrato.filter(l => l.data >= startPeriodo && l.data <= endPeriodo).slice().reverse();
-      const entradasPeriodo = linhasExtrato.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor || 0), 0);
-      const saidasPeriodo = linhasExtrato.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor || 0), 0);
-      const aguardando = DB.vendas.filter(v => window.vendaAguardandoAcerto && window.vendaAguardandoAcerto(v));
-      const aReceber = aguardando.reduce((t, v) => t + vendasFaturamento(v) - (window.saleCommission ? window.saleCommission(v) : 0), 0);
-      const avisoReceber = aguardando.length
-        ? `<div class="help-note caixa-receber"><b>A receber de vendedores:</b> ${fmtMoney(aReceber)} em ${aguardando.length} venda(s) aguardando acerto. O valor entra no caixa após a quitação em Comissões / Acertos.</div>`
-        : '';
-      const mesVisao = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).toUpperCase();
-      const rows = linhasExtrato.map(l => {
-        const titulo = l.origem === 'venda' ? 'Venda de produtos' : (l.origem === 'comissao' ? 'Comissão de vendedores' : (l.categoria || 'Lançamento'));
-        const tipoTexto = l.origem === 'venda' ? 'Venda automática' : (l.origem === 'comissao' ? 'Acerto de comissão' : (l.tipo === 'saida' ? 'Despesa' : 'Receita'));
-        const descricao = l.origem === 'manual' && l.descricao ? ' · ' + esc(l.descricao) : '';
-        const acoes = l.origem === 'manual'
-          ? `<span class="caixa-item-acoes"><button type="button" onclick="modalCaixa('${esc(l.id)}')">Editar</button><button type="button" onclick="deletarCaixa('${esc(l.id)}')">Excluir</button></span>`
-          : '';
-        return `
-          <article class="caixa-movimento">
-            <div class="caixa-movimento-info">
-              <strong>${esc(titulo)}</strong>
-              <div class="caixa-movimento-meta">${fmtDate(l.data).slice(0,5)} · ${tipoTexto}${descricao}</div>
-              ${acoes}
-            </div>
-            <div class="caixa-movimento-valor ${l.tipo === 'entrada' ? 'positivo' : 'negativo'}">${l.tipo === 'entrada' ? '+ ' : '− '}${fmtMoney(l.valor)}</div>
-          </article>`;
       }).join('');
       return `
         <style>
@@ -5483,6 +5152,15 @@ ${baseConfig.cuidados}
       if(node.nodeType===1)decorate(node);
     }));
   }).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+<script id="click-row-to-edit">
+(function(){
+  const ignore='button,a,input,select,textarea,[role="checkbox"]';
+  const openers={insumo:'modalInsumo',produto:'modalProduto',producao:'modalProducao',venda:'modalVenda'};
+  function openRow(row,event){if(!row||!row.dataset.editKind||event.target.closest(ignore))return;const opener=window[openers[row.dataset.editKind]];if(typeof opener==='function')opener(row.dataset.editId||null);}
+  document.addEventListener('click',event=>{const row=event.target.closest('[data-edit-kind]');if(row)openRow(row,event);});
+  document.addEventListener('keydown',event=>{if(event.key!=='Enter'&&event.key!==' ')return;const row=event.target.closest('[data-edit-kind]');if(!row||event.target.closest(ignore))return;event.preventDefault();openRow(row,event);});
 })();
 </script>
 </body>
