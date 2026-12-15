@@ -532,6 +532,7 @@ console.log("Firebase e Autenticação inicializados com sucesso!");
   .etq-detail-info { padding:4px; }
   .etq-detail-status { display:flex; align-items:center; gap:9px; margin-bottom:20px; padding:12px 14px; border:1px solid var(--green); border-radius:12px; background:var(--green-light); color:var(--green); font-weight:800; }
   .etq-detail-status span { width:9px; height:9px; border-radius:50%; background:currentColor; box-shadow:0 0 0 4px color-mix(in srgb,currentColor 18%,transparent); }
+  .etq-detail-status.is-unavailable { border-color:var(--red); background:var(--red-light); color:var(--red); }
   .etq-detail-row { display:flex; flex-direction:column; gap:3px; padding:14px 0; border-bottom:1px solid var(--line); }
   .etq-detail-row span { color:var(--muted); font-size:12px; }
   .etq-detail-row b { color:var(--ink); font-size:15px; overflow-wrap:anywhere; }
@@ -3714,9 +3715,11 @@ ${baseConfig.cuidados}
       if (!root) return;
       const product = card.querySelector('.label-name')?.textContent?.trim() || 'Produto';
       const code = card.querySelector('.label-code')?.textContent?.trim() || '';
+      const stockItem = (DB.producoes || []).flatMap(pr => pr.itens || []).find(item => item.codigo === code);
+      const etiquetaDisponivel = !!stockItem && bipItemDisponivel(stockItem);
       const loteText = card.querySelector('.label-lote')?.textContent || '';
-      const lote = (loteText.match(/LOTE:\\s*([^\\n]+)/i) || [,'—'])[1].trim();
-      const validade = (loteText.match(/VAL:\\s*([^\\n]+)/i) || [,'—'])[1].trim();
+      const lote = (loteText.match(/LOTE:\s*([^\n]+)/i) || [,'—'])[1].trim();
+      const validade = (loteText.match(/VAL:\s*([^\n]+)/i) || [,'—'])[1].trim();
       const number = card.querySelector('.label-num')?.textContent?.trim() || '';
       const preview = card.cloneNode(true);
       preview.classList.add('etq-detail-card');
@@ -3727,7 +3730,7 @@ ${baseConfig.cuidados}
         '<section class="etq-detail-shell"><header class="etq-detail-head"><div><span class="etq-detail-eyebrow">DETALHES DA ETIQUETA</span><h2>' + esc(product) + '</h2><p>' + esc(code) + '</p></div>' +
         '<button type="button" class="etq-detail-close" aria-label="Fechar detalhes" onclick="fecharDetalheEtiqueta()">×</button></header>' +
         '<div class="etq-detail-content"><div class="etq-detail-preview"></div><aside class="etq-detail-info">' +
-        '<div class="etq-detail-status"><span></span> Disponível em estoque</div>' +
+        '<div class="etq-detail-status ' + (etiquetaDisponivel ? 'is-available' : 'is-unavailable') + '"><span></span> ' + (etiquetaDisponivel ? 'Disponível em estoque' : 'Etiqueta já baixada / vendida') + '</div>' +
         '<div class="etq-detail-row"><span>Produto</span><b>' + esc(product) + '</b></div>' +
         '<div class="etq-detail-row"><span>Etiqueta</span><b>' + esc(number) + '</b></div>' +
         '<div class="etq-detail-row"><span>Lote</span><b>' + esc(lote) + '</b></div>' +
