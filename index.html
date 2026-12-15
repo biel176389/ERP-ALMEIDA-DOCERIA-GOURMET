@@ -113,7 +113,7 @@ onAuthStateChanged(auth, async (user) => {
       window.currentUserRole = allowedRoles.includes(roleNormalizado) ? roleNormalizado : 'vendedor';
       window.currentUserComissao = Number(userData.comissaoPorcentagem ?? 20);
       const modulosBase = {
-        admin: ['dashboard','estoque','produtos','producao','vendas','caixa','bipagem','etiquetas','relatorios','comissoes','planejamento','config'],
+        admin: ['dashboard','estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
         vendedor: ['produtos','vendas','bipagem','comissoes'],
         visualizador: ['dashboard','estoque','produtos','producao','bipagem','etiquetas','relatorios']
       };
@@ -507,6 +507,48 @@ console.log("Firebase e Autenticação inicializados com sucesso!");
   .icon-btn { background: none; border: none; cursor: pointer; color: var(--muted); padding: 8px; border-radius: 6px; }
   .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
 
+  #labelsSheet .label-card { cursor:zoom-in; transition:transform .18s ease, box-shadow .18s ease; }
+  #labelsSheet .label-card:hover,#labelsSheet .label-card:focus-visible { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.16); outline:2px solid var(--wine); outline-offset:3px; }
+  .etq-detail-overlay { position:fixed; inset:0; z-index:10050; display:flex; align-items:center; justify-content:center; padding:clamp(12px,3vw,36px); background:rgba(9,11,13,.78); opacity:0; backdrop-filter:blur(5px); transition:opacity .24s ease; }
+  .etq-detail-overlay.is-open { opacity:1; }
+  .etq-detail-overlay.is-closing { opacity:0; }
+  .etq-detail-shell { width:min(1080px,100%); max-height:calc(100dvh - 2 * clamp(12px,3vw,36px)); overflow:auto; border:1px solid var(--line); border-radius:20px; background:var(--surface); color:var(--ink); box-shadow:0 24px 90px rgba(0,0,0,.4); transform:translateY(22px) scale(.96); opacity:.7; transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .28s ease; }
+  .etq-detail-overlay.is-open .etq-detail-shell { transform:translateY(0) scale(1); opacity:1; }
+  .etq-detail-overlay.is-closing .etq-detail-shell { transform:translateY(12px) scale(.97); opacity:0; }
+  .etq-detail-head { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; padding:22px 26px; border-bottom:1px solid var(--line); }
+  .etq-detail-eyebrow { color:var(--wine); font-size:10px; letter-spacing:.14em; font-weight:800; }
+  .etq-detail-head h2 { margin-top:4px; }
+  .etq-detail-head p { margin:4px 0 0; color:var(--muted); font:12px 'IBM Plex Mono',monospace; }
+  .etq-detail-close { width:40px; height:40px; flex:0 0 40px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); color:var(--ink); font-size:27px; line-height:1; cursor:pointer; }
+  .etq-detail-content { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(240px,.8fr); align-items:center; gap:28px; padding:28px; }
+  .etq-detail-preview { min-height:360px; display:flex; align-items:center; justify-content:center; padding:24px; overflow:auto; border:1px solid var(--line); border-radius:16px; background:var(--surface-2); }
+  .etq-detail-card { width:min(100%,700px)!important; min-height:350px!important; height:auto!important; aspect-ratio:1.65; padding:clamp(18px,3vw,38px)!important; gap:16px!important; box-shadow:0 10px 35px rgba(0,0,0,.16); flex-shrink:0; }
+  .etq-detail-card.orient-vertical { width:min(100%,480px)!important; aspect-ratio:.78; }
+  .etq-detail-card .label-name { font-size:clamp(22px,3vw,46px)!important; }
+  .etq-detail-card .label-num { font-size:clamp(18px,2.3vw,32px)!important; }
+  .etq-detail-card .label-lote,.etq-detail-card .label-contact-title,.etq-detail-card .label-contact-line { font-size:clamp(13px,1.5vw,19px)!important; }
+  .etq-detail-card .label-qr-frame img { width:clamp(120px,18vw,220px)!important; height:clamp(120px,18vw,220px)!important; }
+  .etq-detail-card .label-code { font-size:clamp(11px,1.2vw,15px)!important; }
+  .etq-detail-info { padding:4px; }
+  .etq-detail-status { display:flex; align-items:center; gap:9px; margin-bottom:20px; padding:12px 14px; border:1px solid var(--green); border-radius:12px; background:var(--green-light); color:var(--green); font-weight:800; }
+  .etq-detail-status span { width:9px; height:9px; border-radius:50%; background:currentColor; box-shadow:0 0 0 4px color-mix(in srgb,currentColor 18%,transparent); }
+  .etq-detail-status.is-unavailable { border-color:var(--red); background:var(--red-light); color:var(--red); }
+  .etq-detail-row { display:flex; flex-direction:column; gap:3px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .etq-detail-row span { color:var(--muted); font-size:12px; }
+  .etq-detail-row b { color:var(--ink); font-size:15px; overflow-wrap:anywhere; }
+  .etq-detail-code { font-family:'IBM Plex Mono',monospace; }
+  .etq-detail-hint { margin:18px 0 0; color:var(--muted); font-size:12px; }
+  @media(max-width:700px) {
+    .etq-detail-overlay { padding:8px; align-items:flex-end; }
+    .etq-detail-shell { max-height:calc(100dvh - 16px); border-radius:18px 18px 10px 10px; }
+    .etq-detail-head { padding:16px 18px; }
+    .etq-detail-content { grid-template-columns:1fr; gap:16px; padding:16px; }
+    .etq-detail-preview { min-height:230px; padding:12px; }
+    .etq-detail-card { min-height:230px!important; }
+    .etq-detail-card.orient-vertical { min-height:330px!important; }
+    .etq-detail-info { padding:0 4px 12px; }
+  }
+  @media(prefers-reduced-motion:reduce) { .etq-detail-overlay,.etq-detail-shell,#labelsSheet .label-card { transition:none!important; } }
   .label-card {
     --lq: clamp(40px, calc(var(--lbl-w, 9cm) * 0.26), 150px);
     position: relative; width: var(--lbl-w, 9cm); min-height: var(--lbl-h, 4cm);
@@ -753,19 +795,19 @@ console.log("Firebase e Autenticação inicializados com sucesso!");
 }
 </style>
 <style id="almeida-theme-system">
-:root[data-theme="dark"]{color-scheme:dark;--bg:#211A17;--surface:#2C231F;--surface-2:#382C26;--ink:#F2E8DF;--muted:#B9A89B;--line:#514137;--wine:#B98560;--wine-dark:#8A5A3D;--wine-light:#49362B;--gold:#D2A875;--gold-light:#493A2D;--green:#83B394;--green-light:#293D31;--red:#D68B78;--red-light:#482F2A;--shadow:0 2px 5px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.22)}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#090B0D;--surface:#14171A;--surface-2:#1F2327;--ink:#F4F4F5;--muted:#A3A8AE;--line:#292E33;--wine:#D2A875;--wine-dark:#A88658;--wine-light:#332B20;--gold:#D2A875;--gold-light:#302719;--green:#83B394;--green-light:#23352B;--red:#D68B78;--red-light:#3B2926;--shadow:0 2px 5px rgba(0,0,0,.28),0 8px 24px rgba(0,0,0,.34)}
 :root[data-theme="dark"] body,:root[data-theme="dark"] #app{background:var(--bg);color:var(--ink)}
 :root[data-theme="dark"] .top-nav,:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .card,:root[data-theme="dark"] .modal,:root[data-theme="dark"] .planning-panel,:root[data-theme="dark"] .planning-metric,:root[data-theme="dark"] .login-card{background:var(--surface);color:var(--ink);border-color:var(--line)}
-:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea,:root[data-theme="dark"] .input{background:#241D19;color:var(--ink);border-color:var(--line)}
-:root[data-theme="dark"] input::placeholder,:root[data-theme="dark"] textarea::placeholder{color:#9B897D}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea,:root[data-theme="dark"] .input{background:#101316;color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] input::placeholder,:root[data-theme="dark"] textarea::placeholder{color:#858B92}
 :root[data-theme="dark"] table th{background:var(--surface-2);color:var(--ink)}
 :root[data-theme="dark"] table td{border-color:var(--line)}
 :root[data-theme="dark"] .top-nav button:hover{background:var(--surface-2);color:var(--ink)}
-:root[data-theme="dark"] .top-nav button.active{background:var(--wine-dark);color:#fff}
+:root[data-theme="dark"] .top-nav button.active{background:#7D6440;color:#fff}
 :root[data-theme="dark"] .top-nav button.top-nav-logout,:root[data-theme="dark"] .top-nav button.theme-toggle{color:var(--ink);border:1px solid var(--line)}
 :root[data-theme="dark"] .login-tabs{background:var(--surface-2)}
 :root[data-theme="dark"] .login-tab{color:var(--muted)}
-:root[data-theme="dark"] .login-tab.active{background:var(--wine-dark);color:#fff}
+:root[data-theme="dark"] .login-tab.active{background:#7D6440;color:#fff}
 :root[data-theme="dark"] .login-btn-google{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
 :root[data-theme="dark"] .divider,:root[data-theme="dark"] .table-wrap{border-color:var(--line)}
 .top-nav button.theme-toggle{border:1px solid var(--line);color:var(--wine-dark)}
@@ -1201,6 +1243,58 @@ input,select,textarea{font-size:16px!important;max-width:100%;min-width:0}
 }
 </style>
 
+
+<style id="desktop-scroll-camera-navigation-fixes">
+html, body { height:auto; min-height:100%; overflow-y:auto!important; }
+#app { height:auto; min-height:100dvh; overflow-y:visible!important; }
+.main { height:auto; min-height:100dvh; overflow:visible!important; }
+.content { overflow:visible!important; }
+#cameraReader { position:relative!important; inset:auto!important; width:100%!important; height:min(58dvh,560px)!important; min-height:300px; max-width:760px!important; margin:14px auto!important; border-radius:14px!important; }
+#cameraReader #cameraReader-box, #cameraReader #cameraReader__scan_region { position:relative!important; inset:auto!important; width:100%!important; max-width:100%!important; height:100%!important; margin:0!important; border-radius:14px!important; }
+#cameraReader video { position:relative!important; width:100%!important; height:100%!important; max-width:100%!important; object-fit:contain!important; border-radius:14px!important; }
+@media(max-width:760px){
+  body:has(#cameraReader) .topbar, body:has(#cameraReader) .mobile-dock { display:flex!important; }
+  body:has(#cameraReader) .main { padding-bottom:calc(76px + env(safe-area-inset-bottom))!important; }
+  body:has(#cameraReader) .content { position:relative!important; inset:auto!important; width:100%!important; height:auto!important; max-width:100%!important; padding:14px!important; margin:0 auto!important; overflow:visible!important; z-index:auto!important; }
+  body:has(#cameraReader) #cameraReader { position:relative!important; inset:auto!important; width:100%!important; height:min(52svh,460px)!important; min-height:260px!important; max-width:100%!important; margin:14px auto!important; z-index:auto!important; }
+  #cameraReader #cameraReader-box, #cameraReader #cameraReader__scan_region { height:100%!important; }
+}
+</style>
+<style id="highlighted-checkbox-cells">
+.checkbox-cell {
+  position:relative;display:flex!important;align-items:center;gap:10px;width:100%;
+  min-height:44px;margin:5px 0!important;padding:9px 13px!important;
+  border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  color:var(--ink);text-transform:none!important;cursor:pointer;user-select:none;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.checkbox-cell:hover:not(.is-disabled) { border-color:var(--wine);transform:translateY(-1px); }
+.checkbox-cell.is-selected { border-color:var(--wine);background:var(--wine-light);box-shadow:inset 3px 0 var(--wine); }
+.checkbox-cell.is-selected::after { content:"✓";margin-left:auto;color:var(--wine-dark);font-size:15px;font-weight:900; }
+.checkbox-cell:focus-within { outline:2px solid var(--wine);outline-offset:2px; }
+.checkbox-cell.is-disabled { opacity:.48!important;cursor:not-allowed; }
+.checkbox-cell input[type="checkbox"] {
+  position:absolute!important;width:1px!important;height:1px!important;min-width:1px!important;
+  margin:0!important;padding:0!important;opacity:0!important;overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;
+}
+.checkbox-cell-inline { display:inline-flex!important;width:auto;min-height:34px;margin:3px 5px 3px 0!important;padding:5px 9px!important;vertical-align:middle; }
+@media(prefers-reduced-motion:reduce) { .checkbox-cell { transition:none; } }
+</style>
+<style id="editable-table-rows">
+tr.editable-row { cursor:pointer; }
+tr.editable-row:hover td { background:var(--wine-light); }
+tr.editable-row:focus-visible td { outline:2px solid var(--wine);outline-offset:-2px; }
+tr.editable-row td { transition:background .16s ease; }
+@media(prefers-reduced-motion:reduce) { tr.editable-row td { transition:none; } }
+</style>
+<style id="delete-button-icon-option-05">
+.btn-delete-icon { display:inline-flex!important;align-items:center;justify-content:center;width:36px;height:36px;padding:8px!important;border:1px solid transparent!important;border-radius:9px;background:transparent!important;color:var(--red)!important;cursor:pointer;vertical-align:middle; }
+.btn-delete-icon svg { display:block;width:18px;height:18px; }
+.btn-delete-icon:hover,.btn-delete-icon:focus-visible { background:var(--red-light)!important;border-color:var(--red-light)!important;color:var(--red)!important;outline:2px solid color-mix(in srgb,var(--red) 45%,transparent);outline-offset:1px; }
+.btn-delete-icon:active { transform:scale(.94); }
+@media(prefers-reduced-motion:reduce) { .btn-delete-icon { transition:none!important; } }
+</style>
 </head>
 <body>
 
@@ -1606,6 +1700,29 @@ ${baseConfig.cuidados}
       return out;
     }
 
+    function usoInsumosProducao(produto, quantidade) {
+      const rendimento = Number(produto && produto.rendimento);
+      if (!produto || !Number.isFinite(rendimento) || rendimento <= 0) return [];
+      return (produto.receita || []).map(r => ({
+        insumoId: r.insumoId,
+        qtd: Number(r.qtd) * (Number(quantidade) / rendimento)
+      })).filter(r => Number.isFinite(r.qtd) && r.qtd > 0);
+    }
+
+    function insumosConsumidosProducao(producao, produto) {
+      if (Array.isArray(producao.insumosConsumidos)) return producao.insumosConsumidos;
+      // Lotes antigos nÃ£o guardam a receita da Ã©poca; usa a ficha tÃ©cnica atual como estimativa.
+      return usoInsumosProducao(produto, Number(producao.quantidade) || 0);
+    }
+
+    function ajustarEstoquePorUsoInsumos(uso, fator) {
+      (uso || []).forEach(item => {
+        const insumo = findInsumo(item.insumoId);
+        if (!insumo) return;
+        insumo.estoque = Math.round((Number(insumo.estoque || 0) + Number(item.qtd || 0) * fator) * 10000) / 10000;
+      });
+    }
+
     let ROUTE = window.ROUTE = 'dashboard';
     let SALE_CART = [];
     let BIPAGEM_TIPO = 'venda';
@@ -1809,7 +1926,7 @@ ${baseConfig.cuidados}
       const dayLucros = dayTotals.map((t, i) => dayCustosCompletos[i] ? t - dayCustos[i] - dayComissoes[i] : null);
       const dayTicket = vendasPorDia.map((lista, i) => lista.length ? dayTotals[i] / lista.length : 0);
       const dayMargem = dayTotals.map((t, i) => t > 0 && Number.isFinite(dayLucros[i]) ? (dayLucros[i] / t) * 100 : null);
-      const temVendasPeriodo = dayTotals.some(v => v > 0);
+      const temVendasPeriodo = true; // Mantém os gráficos visíveis também antes da primeira venda.
 
       const vendasPeriodoFlat = vendasPorDia.flat();
       const vendasBipagem = vendasPeriodoFlat.filter(v => v.origem === 'bipagem').length;
@@ -1818,6 +1935,7 @@ ${baseConfig.cuidados}
       vendasPeriodoFlat.forEach(v => (v.itens || []).forEach(it => { porProduto[it.produtoId] = (porProduto[it.produtoId] || 0) + (Number(it.qty) || 0); }));
       const topProdutos = Object.entries(porProduto).sort((a, b) => b[1] - a[1]).slice(0, 5)
         .map(([id, qty]) => ({ nome: (findProduto(id) || {}).nome || '—', qty }));
+      if (!topProdutos.length) topProdutos.push({ nome: 'Sem vendas', qty: 0 });
 
       window.__dash = { dayLabels, dayTotals, dayCustos, dayLucros, dayTicket, dayMargem, topProdutos, vendasManual, vendasBipagem };
 
@@ -1862,7 +1980,7 @@ ${baseConfig.cuidados}
             </article>
           </div>
 
-          <details class="dashboard-more">
+          <details class="dashboard-more" open>
             <summary><span><b>Análises complementares</b><small>Custos, margem, ticket médio e origem das vendas</small></span><span class="dashboard-more-toggle">＋</span></summary>
             <div class="dashboard-extra-grid">
               <article class="card dashboard-panel dashboard-panel-v2">
@@ -1898,6 +2016,10 @@ ${baseConfig.cuidados}
     }
 
     function renderDashCharts() {
+      if (typeof Chart === 'undefined') {
+        console.error('Chart.js não foi carregado; os gráficos do painel não podem ser renderizados.');
+        return;
+      }
       const dash = window.__dash;
       if (!dash) return;
 
@@ -1976,19 +2098,22 @@ ${baseConfig.cuidados}
       }
     }
 
+    function iconeExcluirO5() {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h9a7 7 0 1 1 0 14h-2"></path></svg>';
+    }
+
     function viewEstoque() {
       const rows = DB.insumos.map(ins => {
         const isLow = insumoLowStock(ins);
         return `
-          <tr class="${isLow ? 'low-stock-row' : ''}">
+          <tr class="${isLow ? 'low-stock-row' : ''} ${window.currentUserRole === 'admin' ? 'editable-row' : ''}" data-edit-kind="${window.currentUserRole === 'admin' ? 'insumo' : ''}" data-edit-id="${window.currentUserRole === 'admin' ? esc(ins.id) : ''}" tabindex="${window.currentUserRole === 'admin' ? '0' : '-1'}">
             <td><b>${esc(ins.nome)}</b></td>
             <td><span class="mono">${ins.estoque} ${esc(ins.unidade)}</span></td>
             <td><span class="mono">${ins.estoqueMin} ${esc(ins.unidade)}</span></td>
             <td>${fmtMoney(ins.custo)}</td>
             <td>${isLow ? '<span class="badge badge-danger">Baixo</span>' : '<span class="badge badge-ok">Normal</span>'}</td>
             <td style="text-align:right;">
-              <button class="icon-btn" onclick="modalInsumo('${ins.id}')">✏️ Edit</button>
-              <button class="icon-btn" onclick="deletarInsumo('${ins.id}')">🗑️</button>
+              <button type="button" class="icon-btn btn-delete-icon" title="Excluir insumo" aria-label="Excluir insumo" onclick="deletarInsumo('${ins.id}')">${iconeExcluirO5()}</button>
             </td>
           </tr>
         `;
@@ -2117,15 +2242,14 @@ ${baseConfig.cuidados}
         const custoFichaTxt = custoFicha !== null ? fmtMoney(custoFicha) : '—';
         const custoUnitTxt = custoUnit !== null ? `${fmtMoney(custoUnit)}/un (rende ${rendimento})` : (temReceita ? 'ficha incompleta' : 'sem ficha técnica');
         return `
-          <tr>
+          <tr class="${window.currentUserRole === 'admin' && !vendedor ? 'editable-row' : ''}" data-edit-kind="${window.currentUserRole === 'admin' && !vendedor ? 'produto' : ''}" data-edit-id="${window.currentUserRole === 'admin' && !vendedor ? esc(p.id) : ''}" tabindex="${window.currentUserRole === 'admin' && !vendedor ? '0' : '-1'}">
             <td><b>${esc(p.nome)}</b><br><small class="mono">${esc(p.sku)}</small></td>
             <td>${esc(p.categoria || 'Geral')}</td>
             <td>${fmtMoney(p.preco)}</td>
             ${vendedor ? '' : `<td>${custoFichaTxt}<br><small class="mono" style="opacity:.65;">${custoUnitTxt}</small></td>`}
             <td><span class="mono">${p.estoque} un</span></td>
             ${vendedor ? '' : `<td style="text-align:right;">
-              <button class="icon-btn" onclick="modalProduto('${p.id}')">✏️ Edit</button>
-              <button class="icon-btn" onclick="deletarProduto('${p.id}')">🗑️</button>
+              <button type="button" class="icon-btn btn-delete-icon" title="Excluir produto" aria-label="Excluir produto" onclick="deletarProduto('${p.id}')">${iconeExcluirO5()}</button>
             </td>`}
           </tr>
         `;
@@ -2241,7 +2365,7 @@ ${baseConfig.cuidados}
             ${DB.insumos.map(i => `<option value="${i.id}" ${i.id === r.insumoId ? 'selected' : ''}>${esc(i.nome)} (${i.unidade})</option>`).join('')}
           </select>
           <input type="number" step="0.001" placeholder="Qtd" class="input" value="${r.qtd}" onchange="window.__activeRecipe[${index}].qtd = parseFloat(this.value)||0">
-          <button class="icon-btn" onclick="window.__activeRecipe.splice(${index},1); renderRecipeRows();">🗑️</button>
+          <button type="button" class="icon-btn btn-delete-icon" title="Remover ingrediente da receita" aria-label="Remover ingrediente da receita" onclick="window.__activeRecipe.splice(${index},1); renderRecipeRows();">${iconeExcluirO5()}</button>
         </div>
       `).join('');
     }
@@ -2303,15 +2427,14 @@ ${baseConfig.cuidados}
 
     function viewProducao() {
       const rows = DB.producoes.map(p => `
-        <tr>
+        <tr class="${window.currentUserRole === 'admin' ? 'editable-row' : ''}" data-edit-kind="${window.currentUserRole === 'admin' ? 'producao' : ''}" data-edit-id="${window.currentUserRole === 'admin' ? esc(p.id) : ''}" tabindex="${window.currentUserRole === 'admin' ? '0' : '-1'}">
           <td><span class="mono">${esc(p.lote)}</span></td>
           <td><b>${esc((findProduto(p.produtoId) || {}).nome || '—')}</b></td>
           <td><span class="mono">${p.quantidade} un</span></td>
           <td>${fmtDate(p.dataFabricacao)}</td>
           <td>${fmtDate(p.dataValidade)}</td>
           <td style="text-align:right;">
-            <button class="icon-btn" onclick="modalProducao('${p.id}')">✏️ Edit</button>
-            <button class="icon-btn" onclick="deletarProducao('${p.id}')">🗑️</button>
+            <button type="button" class="icon-btn btn-delete-icon" title="Excluir produção" aria-label="Excluir produção" onclick="deletarProducao('${p.id}')">${iconeExcluirO5()}</button>
           </td>
         </tr>
       `).join('');
@@ -2463,13 +2586,16 @@ ${baseConfig.cuidados}
             if (usados > 0) return toast('Não é possível trocar o produto: ' + usados + ' etiqueta(s) deste lote já foram baixadas (vendidas, doadas ou perdidas).', 'err');
             if (!confirm('Trocar o produto gera novos códigos de etiqueta para este lote. As etiquetas já impressas deixam de valer e precisam ser reimpressas. Continuar?')) return;
             if (produtoAnt) {
+              ajustarEstoquePorUsoInsumos(insumosConsumidosProducao(prod, produtoAnt), 1);
               produtoAnt.estoque = Math.max(0, produtoAnt.estoque - prod.quantidade);
-              deduzInsumos(produtoAnt, -prod.quantidade);
             }
             produto.estoque += qtd;
             deduzInsumos(produto, qtd);
+            prod.insumosConsumidos = usoInsumosProducao(produto, qtd);
             prod.itens = Array.from({ length: qtd }, (_, i) => ({ codigo: `${produto.sku}-${prod.lote}-${i + 1}`, status: 'disponivel' }));
           } else {
+            const quantidadeAnterior = Number(prod.quantidade) || 0;
+            const usoAnterior = insumosConsumidosProducao(prod, produto);
             const diff = qtd - prod.quantidade;
             if (diff < 0 && disponiveis.length < -diff) {
               return toast('Este lote só tem ' + disponiveis.length + ' etiqueta(s) disponível(is); não dá para reduzir para ' + qtd + '.', 'err');
@@ -2486,7 +2612,14 @@ ${baseConfig.cuidados}
             prod.itens = itens;
             if (diff !== 0) {
               produto.estoque = Math.max(0, produto.estoque + diff);
-              deduzInsumos(produto, diff);
+              if (diff > 0) {
+                deduzInsumos(produto, diff);
+                prod.insumosConsumidos = [...usoAnterior, ...usoInsumosProducao(produto, diff)];
+              } else {
+                const proporcaoRestante = quantidadeAnterior > 0 ? qtd / quantidadeAnterior : 0;
+                ajustarEstoquePorUsoInsumos(usoAnterior, proporcaoRestante - 1);
+                prod.insumosConsumidos = usoAnterior.map(item => ({ ...item, qtd: item.qtd * proporcaoRestante }));
+              }
             }
           }
           prod.quantidade = qtd;
@@ -2524,6 +2657,7 @@ ${baseConfig.cuidados}
           sequenciaReceita: loteGerado.sequencia,
           produtoId,
           quantidade: qtd,
+          insumosConsumidos: usoInsumosProducao(produto, qtd),
           dataFabricacao: dataFab,
           dataValidade: dataVal,
           itens
@@ -2545,6 +2679,14 @@ ${baseConfig.cuidados}
         (usados > 0 ? '\n' + usados + ' já baixada(s) (vendas, doações ou perdas) não serão descontadas de novo.' : '');
       if (!confirm(msg)) return;
       const produto = findProduto(prod.produtoId);
+      const quantidadeProduzida = Number(prod.quantidade) || 0;
+      if (disp > 0 && quantidadeProduzida > 0) {
+        const uso = insumosConsumidosProducao(prod, produto).map(item => ({
+          ...item,
+          qtd: item.qtd * (disp / quantidadeProduzida)
+        }));
+        ajustarEstoquePorUsoInsumos(uso, 1);
+      }
       if (produto) produto.estoque = Math.max(0, produto.estoque - disp);
       DB.producoes = DB.producoes.filter(p => p.id !== id);
       persist('produtos', 'producoes');
@@ -2554,337 +2696,17 @@ ${baseConfig.cuidados}
 
     function viewVendas() {
       const lista = DB.vendas.slice().sort((a, b) => (a.data < b.data ? 1 : (a.data > b.data ? -1 : 0)));
-      const rows = lista.map(v => `
-        <tr>
+      const rows = lista.map(v => {
+        const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
+        return `
+        <tr class="${podeEditarVenda ? 'editable-row' : ''}" data-edit-kind="${podeEditarVenda ? 'venda' : ''}" data-edit-id="${podeEditarVenda ? esc(v.id) : ''}" tabindex="${podeEditarVenda ? '0' : '-1'}">
           <td><span class="mono">${fmtDateTime(v.data)}</span></td>
           <td>${(Array.isArray(v.itens) ? v.itens : []).map(i => `${i.qty}x ${(findProduto(i.produtoId)||{}).nome||'—'}`).join(', ')}${etiquetasDaVenda(v)}</td>
           <td><b>${fmtMoney(vendasFaturamento(v))}</b></td>
           <td>${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
-          <td style="text-align:right;">
-            ${(window.currentUserRole === 'vendedor' && v.baixaPendente === false) ? '' : `<button class="icon-btn" onclick="modalVenda('${v.id}')">✏️ Edit</button>
-            <button class="icon-btn" onclick="deletarVenda('${v.id}')">🗑️</button>`}
-          </td>
+          <td style="text-align:right;">${podeEditarVenda ? `<button type="button" class="icon-btn btn-delete-icon" title="Excluir venda" aria-label="Excluir venda" onclick="deletarVenda('${v.id}')">${iconeExcluirO5()}</button>` : ''}</td>
         </tr>
-      `).join('');
-
-      return `
-        <div class="card card-pad">
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Data/Hora</th>
-                  <th>Itens</th>
-                  <th>Total Venda</th>
-                  <th>Origem</th>
-                  <th style="text-align:right;">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rows.length ? rows : '<tr><td colspan="5" class="empty">Nenhuma venda realizada.</td></tr>'}
-              </tbody>
-            </table>
-          </div>
-        </div>
       `;
-    }
-
-    // Campo "Vendedor" (somente administrador): padrão = usuário logado
-    function campoVendedorVenda(venda) {
-      if (window.currentUserRole !== 'admin' || !window.destinosVenda) return '';
-      const lista = window.destinosVenda().slice();
-      const meuUid = window.currentFirebaseUser?.uid || '';
-      const atual = venda ? (venda.vendedorUid || '') : meuUid;
-      if (atual && !lista.some(u => u.uid === atual)) lista.push({ uid: atual, email: venda?.vendedorEmail || atual, role: 'vendedor' });
-      const bloqueado = !!venda && venda.statusAcerto === 'quitado';
-      const semDono = atual === '' ? '<option value="" selected>— sem vendedor definido —</option>' : '';
-      const opts = lista.map(u => `<option value="${esc(u.uid)}" ${u.uid === atual ? 'selected' : ''}>${esc(u.email || u.uid)}${u.uid === meuUid ? ' (você)' : ''}</option>`).join('');
-      const aviso = bloqueado ? '<p class="hint" style="margin-top:6px">Venda já quitada: desfaça a quitação em Comissões / Acertos para trocar o vendedor.</p>' : '';
-      return `<div class="field"><label>Vendedor</label><select id="vendaVendedor" class="input" ${bloqueado ? 'disabled' : ''}>${semDono}${opts}</select>${aviso}</div>`;
-    }
-
-    function modalVenda(id = null) {
-      const venda = id ? DB.vendas.find(v => v.id === id) : null;
-      const item = venda ? venda.itens[0] : null;
-      const content = `
-        <div class="modal-backdrop" onclick="fecharModal(event)">
-          <div class="modal">
-            <div class="modal-head">
-              <h3>${venda ? 'Editar Venda' : 'Nova Venda Manual'}</h3>
-              <button class="modal-close" onclick="fecharModalDirect()">×</button>
-            </div>
-            <div class="modal-body">
-              ${venda && venda.codigo ? `<p class="hint">Vinculada ao código de etiqueta <b>${esc(venda.codigo)}</b>. Editar aqui corrige os dados da venda; para liberar o item novamente, exclua a venda em vez de editá-la.</p>` : ''}
-              <div class="field">
-                <label>Produto</label>
-                <select id="vendaProdutoId" class="input" onchange="atualizarEtiquetasVenda()">
-                  ${DB.produtos.map(p => `<option value="${p.id}" ${item && item.produtoId === p.id ? 'selected' : ''}>${esc(p.nome)} - ${fmtMoney(p.preco)}</option>`).join('')}
-                </select>
-              </div>
-              ${venda ? `<div class="field-row">
-                <div class="field">
-                  <label>Quantidade</label>
-                  <input type="number" min="1" step="1" id="vendaQtd" class="input" value="${item ? item.qty : 1}">
-                </div>
-                <div class="field">
-                  <label>Data/Hora</label>
-                  <input type="datetime-local" id="vendaDataHora" class="input" value="${isoToDatetimeLocal(venda ? venda.data : nowISO())}">
-                </div>
-              </div>
-              <div class="field">
-                <label>Local / Canal de Venda</label>
-                <input type="text" id="vendaCanal" class="input" value="${esc(venda?.localCanal || 'Venda de campo')}" placeholder="Ex.: Praça, porta a porta, evento...">
-              </div>` : ''}
-              ${campoVendedorVenda(venda)}
-              ${caixaEtiquetasVenda(venda)}
-            </div>
-            <div class="modal-foot">
-              <button class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button>
-              <button class="btn btn-primary" onclick="salvarVenda('${id || ''}')">${venda ? 'Salvar Alterações' : 'Finalizar Venda'}</button>
-            </div>
-          </div>
-        </div>
-      `;
-      document.getElementById('modalRoot').innerHTML = content;
-    }
-
-    // Escolha opcional das etiquetas na venda manual
-    function etiquetasParaVenda(produtoId, venda) {
-      const meus = new Set(venda && Array.isArray(venda.etiquetasBaixadas) ? venda.etiquetasBaixadas : []);
-      const out = [];
-      (DB.producoes || []).filter(pr => pr.produtoId === produtoId)
-        .slice().sort((a, b) => String(a.dataValidade || '').localeCompare(String(b.dataValidade || '')))
-        .forEach(pr => (pr.itens || []).forEach(it => {
-          if (!it.status || it.status === 'disponivel' || meus.has(it.codigo)) out.push({ it, pr, meu: meus.has(it.codigo) });
-        }));
-      return out;
-    }
-    function listaEtiquetasVenda(produtoId, venda) {
-      const lista = etiquetasParaVenda(produtoId, venda);
-      if (!lista.length) return '<p class="hint">Sem etiquetas disponíveis para este produto.</p>';
-      return '<div style="max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;">' + lista.map(e =>
-        `<label style="display:flex;gap:8px;align-items:center;padding:4px 2px;margin:0;text-transform:none;cursor:pointer;"><input type="checkbox" class="chk-etq-venda" value="${esc(e.it.codigo)}" ${e.meu ? 'checked' : ''} onchange="contarEtiquetasVenda()" style="width:18px;height:18px;accent-color:var(--wine,#7a1f3d);"><span class="mono">${esc(e.it.codigo)}</span><span class="hint">val. ${fmtDate(e.pr.dataValidade)}</span></label>`
-      ).join('') + '</div>';
-    }
-    function caixaEtiquetasVenda(venda) {
-      if (venda && (venda.origem === 'bipagem' || !Array.isArray(venda.etiquetasBaixadas))) return '';
-      const produtoId = venda ? (venda.itens[0] || {}).produtoId : ((DB.produtos[0] || {}).id || '');
-      return `<div class="field" id="vendaEtiquetasBox" data-venda="${venda ? esc(venda.id) : ''}">
-        <label>Etiquetas vendidas</label>
-        <div id="vendaEtiquetasLista">${listaEtiquetasVenda(produtoId, venda)}</div>
-      </div>`;
-    }
-    function atualizarEtiquetasVenda() {
-      const box = document.getElementById('vendaEtiquetasBox');
-      const sel = document.getElementById('vendaProdutoId');
-      if (!box || !sel) return;
-      const venda = box.dataset.venda ? DB.vendas.find(v => v.id === box.dataset.venda) : null;
-      document.getElementById('vendaEtiquetasLista').innerHTML = listaEtiquetasVenda(sel.value, venda);
-    }
-    function contarEtiquetasVenda() {
-      const n = document.querySelectorAll('.chk-etq-venda:checked').length;
-      const q = document.getElementById('vendaQtd');
-      if (q && n > 0) q.value = n;
-    }
-    function etiquetasDaVenda(v) {
-      const c = (v.origem === 'bipagem' && v.codigo) ? [v.codigo] : (Array.isArray(v.etiquetasBaixadas) ? v.etiquetasBaixadas : []);
-      if (!c.length) return '';
-      const txt = c.length > 3 ? c.slice(0, 3).join(', ') + ' +' + (c.length - 3) : c.join(', ');
-      return `<br><small class="mono" style="opacity:.65;">${esc(txt)}</small>`;
-    }
-
-    // Vendas manuais também dão baixa nas etiquetas (as de validade mais próxima primeiro)
-    function baixarEtiquetasDoProduto(produtoId, qty, escolhidas) {
-      const cods = [];
-      (escolhidas || []).forEach(c => {
-        if (cods.length >= qty) return;
-        const a = findItemByCode(c);
-        if (a && a.item && a.producao.produtoId === produtoId && (!a.item.status || a.item.status === 'disponivel')) {
-          a.item.status = 'vendido'; cods.push(a.item.codigo);
-        }
-      });
-      const prods = (DB.producoes || []).filter(pr => pr.produtoId === produtoId)
-        .slice().sort((x, y) => String(x.dataValidade || '').localeCompare(String(y.dataValidade || '')));
-      for (const pr of prods) {
-        for (const it of (pr.itens || [])) {
-          if (cods.length >= qty) return cods;
-          if (!it.status || it.status === 'disponivel') { it.status = 'vendido'; cods.push(it.codigo); }
-        }
-      }
-      return cods;
-    }
-    function devolverEtiquetas(cods) {
-      (cods || []).forEach(c => { const a = findItemByCode(c); if (a && a.item) a.item.status = 'disponivel'; });
-    }
-
-    function salvarVenda(id) {
-      const produtoId = document.getElementById('vendaProdutoId').value;
-      const escolhidas = [...document.querySelectorAll('.chk-etq-venda:checked')].map(c => c.value);
-      const qtdEl = document.getElementById('vendaQtd');
-      const qty = qtdEl ? (qtdEl.value === '' ? NaN : Number(qtdEl.value)) : (escolhidas.length || 1);
-      const dataHoraEl = document.getElementById('vendaDataHora');
-      const produto = findProduto(produtoId);
-      if (!produto || !Number.isInteger(qty) || qty <= 0) return toast('Informe um produto e uma quantidade inteira maior que zero.', 'err');
-
-      if (qtdEl && escolhidas.length && escolhidas.length !== qty) return toast('Você marcou ' + escolhidas.length + ' etiqueta(s), mas a quantidade é ' + qty + '. Ajuste a quantidade ou as etiquetas marcadas.', 'err');
-
-      const selVendedor = document.getElementById('vendaVendedor');
-      const destUid = selVendedor && !selVendedor.disabled ? selVendedor.value : '';
-      const destUser = destUid && window.destinosVenda ? window.destinosVenda().find(u => u.uid === destUid) : null;
-
-      if (id) {
-        const idx = DB.vendas.findIndex(v => v.id === id);
-        if (idx === -1) return toast('Venda não encontrada', 'err');
-        const vendaAntiga = DB.vendas[idx];
-        const itemAntigo = (vendaAntiga.itens || [])[0] || {};
-        const creditoEstoque = itemAntigo.produtoId === produtoId ? (Number(itemAntigo.qty) || 0) : 0;
-        if ((Number(produto.estoque) || 0) + creditoEstoque < qty) return toast('Estoque insuficiente de ' + produto.nome + '. Disponível para esta operação: ' + ((Number(produto.estoque) || 0) + creditoEstoque) + ' unidade(s).', 'err');
-        const rastreiaEtiquetas = vendaAntiga.origem !== 'bipagem' && Array.isArray(vendaAntiga.etiquetasBaixadas);
-        if (rastreiaEtiquetas) devolverEtiquetas(vendaAntiga.etiquetasBaixadas);
-        (Array.isArray(vendaAntiga.itens) ? vendaAntiga.itens : []).forEach(it => {
-          const p = findProduto(it.produtoId);
-          if (p) p.estoque = (Number(p.estoque) || 0) + (Number(it.qty) || 0);
-        });
-        produto.estoque = (Number(produto.estoque) || 0) - qty;
-
-        const novasEtiquetas = rastreiaEtiquetas ? baixarEtiquetasDoProduto(produtoId, qty, escolhidas) : null;
-        const trocouVendedor = !!destUser && destUser.uid !== (vendaAntiga.vendedorUid || '');
-        const mesmoProduto = itemAntigo.produtoId === produtoId;
-        const itemAtualizado = { produtoId, qty, preco: mesmoProduto ? Number(itemAntigo.preco) : Number(produto.preco) };
-        if (mesmoProduto && Object.prototype.hasOwnProperty.call(itemAntigo, 'custoUnitarioInsumos')) itemAtualizado.custoUnitarioInsumos = itemAntigo.custoUnitarioInsumos;
-        else if (!mesmoProduto) itemAtualizado.custoUnitarioInsumos = window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produtoId) : null;
-        DB.vendas[idx] = {
-          ...vendaAntiga,
-          data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : vendaAntiga.data,
-          itens: [itemAtualizado],
-          ...(novasEtiquetas ? { etiquetasBaixadas: novasEtiquetas } : {}),
-          localCanal: document.getElementById('vendaCanal')?.value?.trim() || vendaAntiga.localCanal || 'Venda de campo',
-          vendedorUid: trocouVendedor ? destUser.uid : (vendaAntiga.vendedorUid || window.currentFirebaseUser?.uid || ''),
-          vendedorEmail: trocouVendedor ? (destUser.email || '') : (vendaAntiga.vendedorEmail || window.currentFirebaseUser?.email || ''),
-          ...(trocouVendedor ? { comissaoPorcentagem: Number(window.taxaComissaoUsuario(destUser)) } : (vendaAntiga.comissaoPorcentagem !== undefined && vendaAntiga.comissaoPorcentagem !== null ? { comissaoPorcentagem: Number(vendaAntiga.comissaoPorcentagem) } : {})),
-          statusAcerto: vendaAntiga.statusAcerto || 'pendente'
-        };
-        DB.vendas[idx].prolaboreValor = window.calcularProlaboreVenda ? window.calcularProlaboreVenda(DB.vendas[idx]) : 0;
-        DB.vendas[idx].prolaborePercentual = Number(DB.config && DB.config.pctProlaboreVenda) || 0;
-        if (window.salvarVendaFirestore) window.salvarVendaFirestore(DB.vendas[idx]);
-
-        persist('produtos', 'vendas', 'producoes');
-        fecharModalDirect();
-        render();
-        toast('Venda atualizada com sucesso!', 'ok');
-        return;
-      }
-
-      if ((Number(produto.estoque) || 0) < qty) return toast('Estoque insuficiente de ' + produto.nome + '. Disponível: ' + (Number(produto.estoque) || 0) + ' unidade(s).', 'err');
-      produto.estoque = (Number(produto.estoque) || 0) - qty;
-
-      const etiquetasBaixadas = baixarEtiquetasDoProduto(produtoId, qty, escolhidas);
-      const custoUnitarioSnapshot = window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produtoId) : null;
-      const vendaNova = {
-        id: uid(),
-        data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : nowISO(),
-        itens: [{ produtoId, qty, preco: Number(produto.preco), custoUnitarioInsumos: custoUnitarioSnapshot }],
-        origem: 'manual',
-        etiquetasBaixadas,
-        baixaPendente: window.currentUserRole === 'vendedor',
-        localCanal: document.getElementById('vendaCanal')?.value?.trim() || 'Venda de campo',
-        vendedorUid: destUser ? destUser.uid : (window.currentFirebaseUser?.uid || ''),
-        vendedorEmail: destUser ? (destUser.email || '') : (window.currentFirebaseUser?.email || ''),
-        comissaoPorcentagem: destUser ? Number(window.taxaComissaoUsuario(destUser)) : comissaoAplicavel(),
-        statusAcerto: 'pendente'
-      };
-      vendaNova.prolaboreValor = window.calcularProlaboreVenda ? window.calcularProlaboreVenda(vendaNova) : 0;
-      vendaNova.prolaborePercentual = Number(DB.config && DB.config.pctProlaboreVenda) || 0;
-      DB.vendas.push(vendaNova);
-      if (window.salvarVendaFirestore) window.salvarVendaFirestore(vendaNova);
-
-      persist('produtos', 'vendas', 'producoes');
-      fecharModalDirect();
-      render();
-      toast('Venda registrada com sucesso!', 'ok');
-    }
-
-    function deletarVenda(id) {
-      const venda = DB.vendas.find(v => v.id === id);
-      if (!venda) return;
-      if (!confirm('Deseja excluir esta venda? O estoque do(s) produto(s) será devolvido.')) return;
-
-      (Array.isArray(venda.itens) ? venda.itens : []).forEach(it => {
-        const p = findProduto(it.produtoId);
-        if (p) p.estoque = p.estoque + it.qty;
-      });
-
-      if (Array.isArray(venda.etiquetasBaixadas)) devolverEtiquetas(venda.etiquetasBaixadas);
-
-      if (venda.origem === 'bipagem' && venda.codigo) {
-        const achado = findItemByCode(venda.codigo);
-        if (achado && achado.item) achado.item.status = 'disponivel';
-      }
-
-      DB.vendas = DB.vendas.filter(v => v.id !== id);
-      persist('produtos', 'vendas', 'producoes');
-      render();
-      toast('Venda excluída e estoque devolvido!', 'ok');
-    }
-
-    function extratoCaixa() {
-      const lista = [];
-      DB.vendas.forEach(v => {
-        // Venda de vendedor ainda sem acerto: o dinheiro não chegou à loja, então não entra no caixa
-        if (window.vendaAguardandoAcerto && window.vendaAguardandoAcerto(v)) return;
-        lista.push({
-          id: 'venda-' + v.id,
-          data: window.vendaDataCaixa ? window.vendaDataCaixa(v) : vendaDia(v),
-          tipo: 'entrada',
-          categoria: 'Vendas',
-          descricao: (Array.isArray(v.itens) ? v.itens : []).map(it => { const p = findProduto(it.produtoId); return it.qty + 'x ' + (p ? p.nome : '—'); }).join(', '),
-          valor: vendasFaturamento(v),
-          origem: 'venda'
-        });
-      });
-      DB.caixa.forEach(c => lista.push({ ...c, origem: 'manual' }));
-      (window.lancamentosComissaoCaixa ? window.lancamentosComissaoCaixa() : []).forEach(c => lista.push(c));
-
-      lista.sort((a, b) => a.data < b.data ? -1 : (a.data > b.data ? 1 : 0));
-
-      let acc = Number(DB.config && DB.config.saldoInicialCaixa) || 0;
-      lista.forEach(l => { acc += (l.tipo === 'entrada' ? Number(l.valor || 0) : -Number(l.valor || 0)); l.saldoAcumulado = acc; });
-      return lista;
-    }
-
-    function viewCaixa() {
-      const extrato = extratoCaixa();
-      const saldoTotal = extrato.length ? extrato[extrato.length - 1].saldoAcumulado : (Number(DB.config && DB.config.saldoInicialCaixa) || 0);
-      const minCx = extrato.reduce((m, l) => (l.data && (!m || l.data < m)) ? l.data : m, '');
-      const days = periodDaysFiltro(PERIODO.caixa, minCx);
-      const lblPer = periodoLabel(PERIODO.caixa, days);
-      const startPeriodo = days[0];
-      const endPeriodo = days[days.length - 1];
-      const linhasExtrato = extrato.filter(l => l.data >= startPeriodo && l.data <= endPeriodo).slice().reverse();
-      const entradasPeriodo = linhasExtrato.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor || 0), 0);
-      const saidasPeriodo = linhasExtrato.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor || 0), 0);
-      const aguardando = DB.vendas.filter(v => window.vendaAguardandoAcerto && window.vendaAguardandoAcerto(v));
-      const aReceber = aguardando.reduce((t, v) => t + vendasFaturamento(v) - (window.saleCommission ? window.saleCommission(v) : 0), 0);
-      const avisoReceber = aguardando.length
-        ? `<div class="help-note caixa-receber"><b>A receber de vendedores:</b> ${fmtMoney(aReceber)} em ${aguardando.length} venda(s) aguardando acerto. O valor entra no caixa após a quitação em Comissões / Acertos.</div>`
-        : '';
-      const mesVisao = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).toUpperCase();
-      const rows = linhasExtrato.map(l => {
-        const titulo = l.origem === 'venda' ? 'Venda de produtos' : (l.origem === 'comissao' ? 'Comissão de vendedores' : (l.categoria || 'Lançamento'));
-        const tipoTexto = l.origem === 'venda' ? 'Venda automática' : (l.origem === 'comissao' ? 'Acerto de comissão' : (l.tipo === 'saida' ? 'Despesa' : 'Receita'));
-        const descricao = l.origem === 'manual' && l.descricao ? ' · ' + esc(l.descricao) : '';
-        const acoes = l.origem === 'manual'
-          ? `<span class="caixa-item-acoes"><button type="button" onclick="modalCaixa('${esc(l.id)}')">Editar</button><button type="button" onclick="deletarCaixa('${esc(l.id)}')">Excluir</button></span>`
-          : '';
-        return `
-          <article class="caixa-movimento">
-            <div class="caixa-movimento-info">
-              <strong>${esc(titulo)}</strong>
-              <div class="caixa-movimento-meta">${fmtDate(l.data).slice(0,5)} · ${tipoTexto}${descricao}</div>
-              ${acoes}
-            </div>
-            <div class="caixa-movimento-valor ${l.tipo === 'entrada' ? 'positivo' : 'negativo'}">${l.tipo === 'entrada' ? '+ ' : '− '}${fmtMoney(l.valor)}</div>
-          </article>`;
       }).join('');
       return `
         <style>
@@ -2991,7 +2813,7 @@ ${baseConfig.cuidados}
     function modalCaixa(id = null) {
       const lanc = DB.caixa.find(c => c.id === id) || { data: todayISO(), tipo: 'saida', categoria: '', descricao: '', valor: '' };
       const categoriasEntrada = ['Aporte/Investimento', 'Empréstimo', 'Outras receitas'];
-      const categoriasSaida = ['Compra de insumos', 'Embalagens', 'Aluguel', 'Contas (água/luz/internet)', 'Transporte', 'Marketing', 'Retirada/Pró-labore', 'Impostos/taxas', 'Outros'];
+      const categoriasSaida = ['Compra de insumos', 'Embalagens', 'Aluguel', 'Contas (água/luz/internet)', 'Transporte', 'Marketing', 'Retirada/Pró-labore', 'Capital de giro', 'Reserva de segurança', 'Reserva de expansão', 'Impostos/taxas', 'Outros'];
       const content = `
         <div class="modal-backdrop" onclick="fecharModal(event)" style="z-index:300">
           <div class="modal">
@@ -3073,14 +2895,20 @@ ${baseConfig.cuidados}
     const TIPO_BIP_LABELS = { venda: 'Venda Avulsa', doacao: 'Doação', perda: 'Perda / Avaria' };
 
     function viewBipagem() {
-      // Tela dedicada: somente a imagem da câmera, sem cartões, histórico ou controles.
       return `
-        <div id="cameraReader" aria-label="Câmera para leitura de QR Code"
-          style="position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#000;z-index:9999;"></div>
+        <section class="card card-pad bipagem-panel">
+          <h2>Leitura por câmera</h2>
+          <p class="hint">A câmera fica dentro do sistema. Use o menu para trocar de módulo sem sair da bipagem.</p>
+          <div id="cameraReader" aria-label="Câmera para leitura de QR Code" style="position:relative;width:100%;height:min(58dvh,560px);min-height:300px;max-width:760px;margin:14px auto;border-radius:14px;overflow:hidden;background:#111;"></div>
+          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px">
+            <button type="button" class="btn btn-secondary" onclick="pararScannerBipagem()">Parar câmera</button>
+            <button type="button" class="btn btn-primary" onclick="iniciarScannerBipagem()">Iniciar câmera</button>
+          </div>
+        </section>
       `;
     }
 
-    // ---------- Seletor: receita em estoque -> etiqueta disponível ----------
+    // ---------- Seletor: receita em estoque -> etiqueta disponível ----------     // ---------- Seletor: receita em estoque -> etiqueta disponível ----------
     function bipItemDisponivel(it) { return !it.status || it.status === 'disponivel'; }
 
     function bipProdutosDisponiveis() {
@@ -3582,6 +3410,65 @@ ${baseConfig.cuidados}
       `;
     }
 
+    function abrirDetalheEtiqueta(card) {
+      if (!card || card.closest('#etqDetailOverlay, .etq-editor-modal')) return;
+      const root = document.getElementById('modalRoot');
+      if (!root) return;
+      const product = card.querySelector('.label-name')?.textContent?.trim() || 'Produto';
+      const code = card.querySelector('.label-code')?.textContent?.trim() || '';
+      const stockItem = (DB.producoes || []).flatMap(pr => pr.itens || []).find(item => item.codigo === code);
+      const etiquetaDisponivel = !!stockItem && bipItemDisponivel(stockItem);
+      const loteFields = [...(card.querySelectorAll('.label-lote span') || [])].map(el => el.textContent.trim());
+      const lote = (loteFields.find(t => /^LOTE:/i.test(t)) || '').replace(/^LOTE:\s*/i, '').trim() || '—';
+      const validade = (loteFields.find(t => /^VAL:/i.test(t)) || '').replace(/^VAL:\s*/i, '').trim() || '—';
+      const number = card.querySelector('.label-num')?.textContent?.trim() || '';
+      const preview = card.cloneNode(true);
+      preview.classList.add('etq-detail-card');
+      preview.setAttribute('aria-hidden', 'true');
+      window.__etqBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      root.innerHTML = '<div class="etq-detail-overlay" id="etqDetailOverlay" role="dialog" aria-modal="true" aria-label="Detalhes da etiqueta" onclick="if(event.target===this)fecharDetalheEtiqueta()">' +
+        '<section class="etq-detail-shell"><header class="etq-detail-head"><div><span class="etq-detail-eyebrow">DETALHES DA ETIQUETA</span><h2>' + esc(product) + '</h2><p>' + esc(code) + '</p></div>' +
+        '<button type="button" class="etq-detail-close" aria-label="Fechar detalhes" onclick="fecharDetalheEtiqueta()">×</button></header>' +
+        '<div class="etq-detail-content"><div class="etq-detail-preview"></div><aside class="etq-detail-info">' +
+        '<div class="etq-detail-status ' + (etiquetaDisponivel ? 'is-available' : 'is-unavailable') + '"><span></span> ' + (etiquetaDisponivel ? 'Disponível em estoque' : 'Etiqueta já baixada / vendida') + '</div>' +
+        '<div class="etq-detail-row"><span>Produto</span><b>' + esc(product) + '</b></div>' +
+        '<div class="etq-detail-row"><span>Etiqueta</span><b>' + esc(number) + '</b></div>' +
+        '<div class="etq-detail-row"><span>Lote</span><b>' + esc(lote) + '</b></div>' +
+        '<div class="etq-detail-row"><span>Validade</span><b>' + esc(validade) + '</b></div>' +
+        '<div class="etq-detail-row"><span>Código</span><b class="etq-detail-code">' + esc(code) + '</b></div>' +
+        '<p class="etq-detail-hint">O QR Code desta etiqueta está pronto para leitura.</p></aside></div></section></div>';
+      root.querySelector('.etq-detail-preview')?.appendChild(preview);
+      requestAnimationFrame(() => document.getElementById('etqDetailOverlay')?.classList.add('is-open'));
+      root.querySelector('.etq-detail-close')?.focus();
+    }
+
+    function fecharDetalheEtiqueta() {
+      const overlay = document.getElementById('etqDetailOverlay');
+      if (!overlay) return;
+      overlay.classList.remove('is-open');
+      overlay.classList.add('is-closing');
+      setTimeout(() => {
+        if (overlay.isConnected) overlay.remove();
+        document.body.style.overflow = window.__etqBodyOverflow || '';
+        window.__etqBodyOverflow = '';
+      }, 220);
+    }
+    window.abrirDetalheEtiqueta = abrirDetalheEtiqueta;
+    window.fecharDetalheEtiqueta = fecharDetalheEtiqueta;
+
+    document.addEventListener('click', event => {
+      const card = event.target.closest('#labelsSheet .label-card');
+      if (card) abrirDetalheEtiqueta(card);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && document.getElementById('etqDetailOverlay')) fecharDetalheEtiqueta();
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('#labelsSheet .label-card')) {
+        event.preventDefault();
+        abrirDetalheEtiqueta(event.target);
+      }
+    });
+
     function abrirEditorEtiqueta() {
       const l = DB.etiquetaLayout || (DB.etiquetaLayout = defaultEtiquetaLayout());
       window.ETQ_EDITOR_DRAFT = JSON.parse(JSON.stringify(l));
@@ -3936,12 +3823,13 @@ ${baseConfig.cuidados}
       const pct = v => v === null ? '—' : v.toFixed(1).replace('.', ',') + '%';
       const aviso = semCusto ? '<div class="help-note" style="margin:12px 0">'+semCusto+' venda(s) sem custo completo. Os indicadores de CMV, lucro e margem ficam indisponíveis para evitar uma análise incompleta.</div>' : '';
       const label = periodoLabel(st, datas);
-      const tabs = [['visao','Visão geral','Resumo dos resultados'],['vendas','Vendas e receita','Faturamento e volume'],['custos','Custos e rentabilidade','CMV, lucro e margem'],['caixa','Fluxo de caixa','Entradas, saídas e saldo'],['despesas','Despesas','Categorias e lançamentos']];
+      const tabs = [['visao','Visão geral','Resumo dos resultados'],['vendas','Vendas e receita','Faturamento e volume'],['custos','Custos e rentabilidade','CMV, lucro e margem'],['caixa','Fluxo de caixa','Entradas, saídas e saldo'],['planejamento','Planejamento financeiro','Planejado e realizado'],['despesas','Despesas','Categorias e lançamentos']];
       const iconesSecao = {
         visao:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>',
         vendas:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M14 3v4h5M8 12h8M8 16h8"/></svg>',
         custos:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>',
         caixa:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M7 6V4h10v2M15 14h3"/></svg>',
+        planejamento:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>',
         despesas:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6l2 2h8v14H4z"/><path d="M8 12h8M8 16h5"/></svg>'
       };
       const filtroRelatorio = '<div class="caixa-filtro"><details><summary>Ver período</summary><div class="caixa-filtro-opcoes">'+filtroPeriodoHtml('relatorios')+'<div style="font-size:10px;color:var(--muted);margin-top:8px;text-align:right">'+esc(label)+'</div></div></details></div>';
@@ -3958,8 +3846,10 @@ ${baseConfig.cuidados}
         detalhe = '<div class="grid grid-4">'+mini('Faturamento',fmtMoney(receita),'Receita bruta')+mini('Quantidade de vendas',String(vendas.length),'Transações no período')+mini('Ticket médio',fmtMoney(ticket),'Receita ÷ vendas')+mini('Unidades vendidas',String(qtd),'Itens vendidos')+'</div><div class="card card-pad" style="margin-top:14px"><h3>Movimentação de vendas</h3><p class="hint">Cada linha representa uma venda registrada no ERP.</p><table class="table"><thead><tr><th>Data</th><th>Unidades</th><th style="text-align:right">Receita</th><th style="text-align:right">Custo estimado</th></tr></thead><tbody>'+(linhas||'<tr><td colspan="4">Nenhuma venda no período.</td></tr>')+'</tbody></table></div>';
       } else if (secao === 'custos') {
         detalhe = '<div class="relatorio-custos-view"><div class="grid grid-4">'+mini('CMV',fmt(cmv),'Custo dos itens vendidos')+mini('Lucro bruto',fmt(lucroBruto),'Receita menos CMV')+mini('Margem líquida',pct(margem),'Resultado / receita')+mini('Contribuição',fmt(contribuicao),'Receita menos CMV e comissões')+'</div><div class="grid grid-2" style="margin-top:14px">'+dre+'<div class="card card-pad"><h3>Ponto de equilíbrio</h3><div class="value">'+(pe===null?'—':pe+' unidades')+'</div><p class="hint">Cálculo: despesas operacionais ÷ contribuição média por unidade. A contribuição média considera faturamento menos CMV e comissões, dividido pelas unidades vendidas.</p><p><b>Despesas usadas no cálculo:</b> '+fmtMoney(despOper)+'</p><p><b>Contribuição média por unidade:</b> '+fmt(contribuicaoUn || null)+'</p><p class="hint">É uma estimativa gerencial. O ERP ainda não classifica formalmente despesas fixas e variáveis.</p></div></div></div>';
+      } else if (secao === 'planejamento') {
+        detalhe = window.viewPlanejamentoFinanceiro ? window.viewPlanejamentoFinanceiro() : '';
       } else if (secao === 'caixa') {
-        const linhas = lanc.slice().sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))).map(l=>'<tr><td>'+esc(fmtDate(l.data))+'</td><td>'+esc(l.tipo||'')+'</td><td>'+esc(l.categoria||'')+'</td><td style="text-align:right">'+fmtMoney(Number(l.valor||0))+'</td><td>'+ (l.origem==='manual' && window.currentUserRole==='admin' ? '<button class="btn btn-secondary" onclick="modalCaixa(\''+esc(l.id)+'\')">Editar</button> <button class="btn btn-secondary" onclick="deletarCaixa(\''+esc(l.id)+'\')">Excluir</button>' : (l.origem==='manual' ? '<span class="hint">Lançamento manual</span>' : '<span class="hint">Automático</span>')) +'</td></tr>').join('');
+        const linhas = lanc.slice().sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))).map(l=>'<tr class="'+(l.origem==='manual' && window.currentUserRole==='admin'?'editable-row':'')+'" data-edit-kind="'+(l.origem==='manual' && window.currentUserRole==='admin'?'caixa':'')+'" data-edit-id="'+(l.origem==='manual' && window.currentUserRole==='admin'?esc(l.id):'')+'" tabindex="'+(l.origem==='manual' && window.currentUserRole==='admin'?'0':'-1')+'"><td>'+esc(fmtDate(l.data))+'</td><td>'+esc(l.tipo||'')+'</td><td>'+esc(l.categoria||'')+'</td><td style="text-align:right">'+fmtMoney(Number(l.valor||0))+'</td><td>'+ (l.origem==='manual' && window.currentUserRole==='admin' ? '<button type="button" class="btn-delete-icon" title="Excluir lançamento" aria-label="Excluir lançamento" onclick="deletarCaixa(\''+esc(l.id)+'\')">'+iconeExcluirO5()+'</button>' : (l.origem==='manual' ? '<span class="hint">Lançamento manual</span>' : '<span class="hint">Automático</span>')) +'</td></tr>').join('');
         detalhe = (window.currentUserRole==='admin' ? '<div style="display:flex;justify-content:flex-end;margin:0 0 12px"><button class="btn btn-primary" onclick="modalCaixa()">+ Novo lançamento</button></div>' : '')+'<div class="grid grid-4">'+mini('Saldo inicial',fmtMoney(saldoInicial),'Antes do período')+mini('Entradas',fmtMoney(entradas),'Movimentações positivas')+mini('Saídas',fmtMoney(saidas),'Movimentações negativas')+mini('Saldo final',fmtMoney(saldoFinal),'Saldo inicial + entradas − saídas')+'</div><div class="card card-pad" style="margin-top:14px"><h3>Extrato do período</h3><div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th style="text-align:right">Valor</th><th>Ações</th></tr></thead><tbody>'+(linhas||'<tr><td colspan="5">Nenhuma movimentação no período.</td></tr>')+'</tbody></table></div></div>';
       } else if (secao === 'despesas') {
         const grupos={}; despesas.forEach(l=>{const k=l.categoria||'Sem categoria';grupos[k]=(grupos[k]||0)+Number(l.valor||0);});
@@ -3975,6 +3865,12 @@ ${baseConfig.cuidados}
       const cfg = DB.config;
       return `
         <div class="card card-pad">
+          <section class="card card-pad" style="margin-bottom:16px">
+            <h3>Aparência</h3>
+            <p class="hint">Escolha o modo de exibição. As paletas serão ajustadas após sua escolha.</p>
+            <button type="button" id="configThemeButton" class="btn btn-secondary" onclick="window.alternarTema()">${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Usar modo dia' : 'Usar modo noite'}</button>
+            <span id="configThemeStatus" class="hint" style="margin-left:10px">${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Modo noite ativo' : 'Modo dia ativo'}</span>
+          </section>
           <h3>Configurações da Empresa</h3>
           <div class="divider"></div>
           <div class="field">
@@ -4092,15 +3988,15 @@ ${baseConfig.cuidados}
   const ROLES = Object.freeze({ ADMIN:'admin', VENDEDOR:'vendedor', VISUALIZADOR:'visualizador' });
   const ROLE_LABELS = { admin:'Administrador', vendedor:'Vendedor', visualizador:'Visualizador' };
   const ROLE_ROUTES = {
-    admin: ['dashboard','estoque','produtos','producao','vendas','caixa','bipagem','etiquetas','relatorios','comissoes','planejamento','config'],
+    admin: ['dashboard','estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
     vendedor: ['produtos','vendas','bipagem','comissoes'],
     visualizador: ['dashboard','estoque','produtos','producao','bipagem','etiquetas','relatorios']
   };
   const MODULE_LABELS = {
     dashboard:'Painel', estoque:'Estoque & Insumos', produtos:'Produtos',
-    producao:'Produção', vendas:'Vendas', caixa:'Fluxo de Caixa',
+    producao:'Produção', vendas:'Vendas',
     bipagem:'Bipagem', etiquetas:'Etiquetas', relatorios:'Relatórios',
-    comissoes:'Comissões / Acertos', planejamento:'Planejamento Financeiro',
+    comissoes:'Comissões / Acertos',
     config:'Configurações'
   };
   window.currentUserRole = window.currentUserRole || 'vendedor';
@@ -4423,12 +4319,10 @@ ${baseConfig.cuidados}
     {id:'produtos',label:'Produtos',icon:window.iconTag || (()=>'')},
     {id:'producao',label:'Produção',icon:window.iconBox || (()=>'')},
     {id:'vendas',label:'Vendas',icon:window.iconCart || (()=>'')},
-    {id:'caixa',label:'Fluxo de Caixa',icon:window.iconCash || (()=>'')},
     {id:'bipagem',label:'Bipagem',icon:window.iconScan || (()=>'')},
     {id:'etiquetas',label:'Etiquetas',icon:window.iconTicket || (()=>'')},
     {id:'relatorios',label:'Relatórios',icon:window.iconChart || (()=>'')},
     {id:'comissoes',label:'Comissões / Acertos',icon:window.iconCash || (()=>'')},
-    {id:'planejamento',label:'Planejamento Financeiro',icon:window.iconChart || (()=>'')},
     {id:'config',label:'Configurações',icon:window.iconGear || (()=>'')}
   ];
   function allowedNav(){ return ALL_NAV.filter(i=>can(i.id)); }
@@ -4445,7 +4339,7 @@ ${baseConfig.cuidados}
   window.renderUserBar = renderUserBar;
   const MOBILE_GROUPS = {
     operacao:{label:'Produção',ids:['producao','produtos','estoque','etiquetas']},
-    financeiro:{label:'Financeiro',ids:['caixa','planejamento','relatorios','comissoes']}
+    financeiro:{label:'Financeiro',ids:['relatorios','comissoes']}
   };
   let mobileGroupOpen='';
   function renderMobileDock(){
@@ -4477,7 +4371,7 @@ ${baseConfig.cuidados}
   window.renderNav = function(){
     const items=allowedNav();
     const html=items.map(it=>`<button type="button" class="${window.ROUTE===it.id?'active':''}" data-route="${it.id}" aria-current="${window.ROUTE===it.id?'page':'false'}">${it.icon()}<span>${it.label}</span></button>`).join('')
-      + `<span class="top-nav-spacer"></span><button type="button" class="theme-toggle" onclick="window.alternarTema()" aria-label="Alternar tema">${document.documentElement.getAttribute("data-theme")==="dark"?"☀":"☾"}<span>${document.documentElement.getAttribute("data-theme")==="dark"?"Modo claro":"Modo escuro"}</span></button><button type="button" class="top-nav-logout" data-action="sair">${iconLogout()}<span>Sair</span></button>`;
+      + `<span class="top-nav-spacer"></span><button type="button" class="top-nav-logout" data-action="sair">${iconLogout()}<span>Sair</span></button>`;
     const top=document.getElementById('topNav');
     if(top){top.innerHTML=html;top.querySelectorAll('button[data-route]').forEach(btn=>btn.onclick=()=>window.setRoute(btn.dataset.route));const sair=top.querySelector('button[data-action="sair"]');if(sair)sair.onclick=()=>{if(confirm('Deseja realmente sair da conta?'))window.fazerLogout();};}
     const nav=document.getElementById('nav');
@@ -4500,8 +4394,8 @@ ${baseConfig.cuidados}
   const titles = {
     dashboard:['Painel','Visão operacional do negócio'], estoque:['Estoque & Insumos','Matérias-primas e níveis de estoque'],
     produtos:['Produtos','Consulta de produtos e preços'], producao:['Produção','Lotes produzidos e etiquetas'], vendas:['Vendas','Registre vendas manuais'],
-    caixa:['Fluxo de Caixa','Entradas, saídas e saldo do negócio'], bipagem:['Bipagem','Saída rápida de itens por QR Code'], etiquetas:['Etiquetas','Gere e reimprima etiquetas'],
-    relatorios:['Relatórios','Indicadores e desempenho'], comissoes:['Comissões / Acertos','Transparência de ganhos e prestações de contas'], planejamento:['Planejamento Financeiro','Organização do dinheiro, reservas e metas'],
+    bipagem:['Bipagem','Saída rápida de itens por QR Code'], etiquetas:['Etiquetas','Gere e reimprima etiquetas'],
+    relatorios:['Relatórios','Indicadores e desempenho'], comissoes:['Comissões / Acertos','Transparência de ganhos e prestações de contas'],
     config:['Configurações','Dados da empresa, usuários e comissões']
   };
 
@@ -4907,15 +4801,16 @@ ${baseConfig.cuidados}
     const base=resumoLucro();
     const vendasElegiveis=(DB.vendas||[]).filter(v=>!(window.vendaAguardandoAcerto&&window.vendaAguardandoAcerto(v)));
     let margem=0, incompletas=0;
-    vendasElegiveis.forEach(v=>{const custo=saleCost(v);if(!Number.isFinite(custo)){incompletas++;return;}margem+=Math.max(0,saleTotal(v)-custo-saleCommission(v));});
+    vendasElegiveis.forEach(v=>{const custo=saleCost(v);if(!Number.isFinite(custo)){incompletas++;return;}margem+=saleTotal(v)-custo-saleCommission(v);});
+    margem=Math.max(0,margem);
     const cfg=DB.config||{};
     const pGiro=Math.max(0,Number(cfg.pctCapitalGiro)||0),pSeg=Math.max(0,Number(cfg.pctReservaSeguranca)||0),pExp=Math.max(0,Number(cfg.pctExpansao)||0),pPro=Math.max(0,Number(cfg.pctPlanejamentoProlabore ?? cfg.pctProlaboreVenda)||0);
     const pctTotal=pGiro+pSeg+pExp+pPro;
     const saldoCaixa=Number(base.saldoCaixa)||0;
     const meta=Math.max(0,Number(cfg.metaReservaSeguranca)||2000);
     const reservaSeguranca=Math.max(0,margem*pSeg/100);
-    const realizado=cfg.planejamentoRealizado||{};
-    const realizadoGiro=Math.max(0,Number(realizado.capitalGiro)||0), realizadoSeg=Math.max(0,Number(realizado.reservaSeguranca)||0), realizadoExp=Math.max(0,Number(realizado.expansao)||0), realizadoPro=Math.max(0,Number(base.prolaboreAcumulado)||0);
+    const valorAlocado = categoria => (DB.caixa || []).filter(l => l.tipo === 'saida' && String(l.categoria || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === categoria).reduce((s, l) => s + Math.max(0, Number(l.valor) || 0), 0);
+    const realizadoGiro=valorAlocado('capital de giro'), realizadoSeg=valorAlocado('reserva de seguranca'), realizadoExp=valorAlocado('reserva de expansao'), realizadoPro=Math.max(0,Number(base.prolaboreAcumulado)||0);
     const capitalGiro=margem*pGiro/100, expansao=margem*pExp/100, prolabore=margem*pPro/100;
     return {base,margem,incompletas,pGiro,pSeg,pExp,pPro,pctTotal,meta,reservaSeguranca,capitalGiro,expansao,prolabore,saldoCaixa,prolaboreDisponivel:base.disponivel, realizado:{capitalGiro:realizadoGiro,reservaSeguranca:realizadoSeg,expansao:realizadoExp,prolabore:realizadoPro}, diferenca:{capitalGiro:realizadoGiro-capitalGiro,reservaSeguranca:realizadoSeg-reservaSeguranca,expansao:realizadoExp-expansao,prolabore:realizadoPro-prolabore}};
   }
@@ -5012,13 +4907,12 @@ ${baseConfig.cuidados}
         <div class="planning-grid">
           <section class="planning-panel"><h3>Planejado × Realizado × Diferença</h3><p>Compare a meta calculada pela margem com o valor que já está efetivamente separado em cada finalidade.</p>
             <div class="planning-table-wrap"><table class="data-table"><thead><tr><th>Categoria</th><th>Planejado</th><th>Realizado</th><th>Diferença</th></tr></thead><tbody>
-              <tr><td><b>Capital de giro</b><div class="hint">Manutenção da operação</div></td><td>${money(r.capitalGiro)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealGiro" value="${inputMoney(r.realizado.capitalGiro)}" aria-label="Capital de giro realizado"></td><td><b>${diferencaLabel(r.diferenca.capitalGiro)}</b></td></tr>
-              <tr><td><b>Reserva de segurança</b><div class="hint">Proteção para imprevistos</div></td><td>${money(r.reservaSeguranca)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealSeguranca" value="${inputMoney(r.realizado.reservaSeguranca)}" aria-label="Reserva de segurança realizada"></td><td><b>${diferencaLabel(r.diferenca.reservaSeguranca)}</b></td></tr>
-              <tr><td><b>Reserva de expansão</b><div class="hint">Investimentos e crescimento</div></td><td>${money(r.expansao)}</td><td><input class="input planning-real-input" type="number" min="0" step="0.01" id="plRealExpansao" value="${inputMoney(r.realizado.expansao)}" aria-label="Reserva de expansão realizada"></td><td><b>${diferencaLabel(r.diferenca.expansao)}</b></td></tr>
+              <tr><td><b>Capital de giro</b><div class="hint">Saídas categorizadas no fluxo de caixa</div></td><td>${money(r.capitalGiro)}</td><td>${money(r.realizado.capitalGiro)}</td><td><b>${diferencaLabel(r.diferenca.capitalGiro)}</b></td></tr>
+              <tr><td><b>Reserva de segurança</b><div class="hint">Saídas categorizadas no fluxo de caixa</div></td><td>${money(r.reservaSeguranca)}</td><td>${money(r.realizado.reservaSeguranca)}</td><td><b>${diferencaLabel(r.diferenca.reservaSeguranca)}</b></td></tr>
+              <tr><td><b>Reserva de expansão</b><div class="hint">Saídas categorizadas no fluxo de caixa</div></td><td>${money(r.expansao)}</td><td>${money(r.realizado.expansao)}</td><td><b>${diferencaLabel(r.diferenca.expansao)}</b></td></tr>
               <tr><td><b>Pró-labore</b><div class="hint">Saldo disponível para saque</div></td><td>${money(r.prolabore)}</td><td><b>${money(r.realizado.prolabore)}</b><div class="hint">Acumulado automaticamente nas vendas</div></td><td><b>${diferencaLabel(r.diferenca.prolabore)}</b></td></tr>
             </tbody></table></div>
-            <div class="planning-foot" style="margin-top:12px">Informe quanto está realmente separado para capital de giro e reservas. O pró-labore realizado é acumulado automaticamente a partir das vendas elegíveis; o saldo disponível para saque, descontadas as retiradas e limitado pelo caixa, aparece no quadro ao lado.</div>
-            <div style="margin-top:14px"><button class="btn btn-primary" onclick="salvarRealizadoPlanejamento()">Salvar valores realizados</button></div>
+            <div class="planning-foot" style="margin-top:12px">O realizado de capital de giro e reservas é somado automaticamente pelas saídas registradas com essas categorias no fluxo de caixa. O pró-labore é acumulado pelas vendas elegíveis.</div>
           </section>
           <section class="planning-panel"><h3>Meta da reserva</h3><p>Primeiro objetivo: formar uma reserva de segurança de ${money(r.meta)}.</p>
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><strong style="font-size:24px">${money(r.realizado.reservaSeguranca)}</strong><span class="hint">${pct(progresso)} da meta</span></div>
@@ -5039,7 +4933,7 @@ ${baseConfig.cuidados}
           ${item('Estoque de produtos',b.estProdutos,0,'Produtos com ficha técnica completa')}
           <div class="planning-row"><b>Capital de giro estimado</b><b>${money(b.capital)}</b></div>
         </div>
-        <p class="planning-foot">Os valores realizados de capital de giro e reservas são informados manualmente conforme o dinheiro efetivamente separado; atualizar esses campos não movimenta o caixa. Distribuições planejadas não são lançamentos de despesa nem transferências bancárias. Compras continuam registradas no Fluxo de Caixa. ${r.incompletas?'⚠ '+r.incompletas+' venda(s) com custo incompleto ficaram fora do cálculo da margem.':''} Os percentuais são definidos em Configurações.</p>
+        <p class="planning-foot">O realizado de capital de giro e reservas é atualizado automaticamente pelas saídas no fluxo de caixa categorizadas como “Capital de giro”, “Reserva de segurança” ou “Reserva de expansão”. ${r.incompletas?'⚠ '+r.incompletas+' venda(s) com custo incompleto ficaram fora do cálculo da margem.':''} Os percentuais são definidos em Configurações.</p>
       </div>`;
   };
   window.salvarRealizadoPlanejamento=function(){
@@ -5143,7 +5037,6 @@ ${baseConfig.cuidados}
     else if(window.ROUTE==='etiquetas') c.innerHTML=window.viewEtiquetas();
     else if(window.ROUTE==='relatorios') c.innerHTML=window.viewRelatorios();
     else if(window.ROUTE==='comissoes') { if(isAdmin() && !window.__usersCache.length) await carregarUsuarios(); c.innerHTML=window.viewComissoes(); }
-    else if(window.ROUTE==='planejamento') c.innerHTML=window.viewPlanejamentoFinanceiro();
     else if(window.ROUTE==='config') c.innerHTML=window.viewConfig() + (isAdmin() ? await window.viewUsuarios() : '');
   };
 
@@ -5232,9 +5125,11 @@ ${baseConfig.cuidados}
   document.documentElement.setAttribute('data-theme',tema);
   try{localStorage.setItem(KEY,tema)}catch(e){}
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute('content',tema==='dark'?'#211A17':'#5C3A26');
-  const botao=document.querySelector('#topNav .theme-toggle');
-  if(botao)botao.innerHTML=(tema==='dark'?'☀':'☾')+'<span>'+(tema==='dark'?'Modo claro':'Modo escuro')+'</span>';
+  if(meta)meta.setAttribute('content',tema==='dark'?'#090B0D':'#5C3A26');
+  const botao=document.getElementById('configThemeButton');
+  if(botao)botao.textContent=tema==='dark'?'Usar modo dia':'Usar modo noite';
+  const status=document.getElementById('configThemeStatus');
+  if(status)status.textContent=tema==='dark'?'Modo noite ativo':'Modo dia ativo';
  }
  window.alternarTema=function(){
   const atual=document.documentElement.getAttribute('data-theme')||'light';
@@ -5243,6 +5138,40 @@ ${baseConfig.cuidados}
  let salvo='light';try{salvo=localStorage.getItem(KEY)||'light'}catch(e){}
  aplicarTema(salvo);
  window.addEventListener('storage',function(e){if(e.key===KEY)aplicarTema(e.newValue||'light')});
+})();
+</script>
+<script id="highlighted-checkbox-behavior">
+(function(){
+  function syncCheckbox(input){
+    const cell=input.closest('label') || input.parentElement;
+    if(!cell)return;
+    cell.classList.add('checkbox-cell');
+    cell.classList.toggle('is-selected',!!input.checked);
+    cell.classList.toggle('is-disabled',!!input.disabled);
+    if(input.hasAttribute('data-modulo-uid'))cell.classList.add('checkbox-cell-inline');
+  }
+  function decorate(root){
+    if(root.matches && root.matches('input[type="checkbox"]'))syncCheckbox(root);
+    if(root.querySelectorAll)root.querySelectorAll('input[type="checkbox"]').forEach(syncCheckbox);
+  }
+  decorate(document);
+  document.addEventListener('change',function(event){
+    if(event.target.matches('input[type="checkbox"]'))syncCheckbox(event.target);
+  });
+  new MutationObserver(function(records){
+    records.forEach(record=>record.addedNodes.forEach(node=>{
+      if(node.nodeType===1)decorate(node);
+    }));
+  }).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+<script id="click-row-to-edit">
+(function(){
+  const ignore='button,a,input,select,textarea,[role="checkbox"]';
+  const openers={insumo:'modalInsumo',produto:'modalProduto',producao:'modalProducao',venda:'modalVenda',caixa:'modalCaixa'};
+  function openRow(row,event){if(!row||!row.dataset.editKind||event.target.closest(ignore))return;const opener=window[openers[row.dataset.editKind]];if(typeof opener==='function')opener(row.dataset.editId||null);}
+  document.addEventListener('click',event=>{const row=event.target.closest('[data-edit-kind]');if(row)openRow(row,event);});
+  document.addEventListener('keydown',event=>{if(event.key!=='Enter'&&event.key!==' ')return;const row=event.target.closest('[data-edit-kind]');if(!row||event.target.closest(ignore))return;event.preventDefault();openRow(row,event);});
 })();
 </script>
 </body>
