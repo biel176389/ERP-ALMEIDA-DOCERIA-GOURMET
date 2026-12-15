@@ -1606,6 +1606,29 @@ ${baseConfig.cuidados}
       return out;
     }
 
+    function usoInsumosProducao(produto, quantidade) {
+      const rendimento = Number(produto && produto.rendimento);
+      if (!produto || !Number.isFinite(rendimento) || rendimento <= 0) return [];
+      return (produto.receita || []).map(r => ({
+        insumoId: r.insumoId,
+        qtd: Number(r.qtd) * (Number(quantidade) / rendimento)
+      })).filter(r => Number.isFinite(r.qtd) && r.qtd > 0);
+    }
+
+    function insumosConsumidosProducao(producao, produto) {
+      if (Array.isArray(producao.insumosConsumidos)) return producao.insumosConsumidos;
+      // Lotes antigos nÃ£o guardam a receita da Ã©poca; usa a ficha tÃ©cnica atual como estimativa.
+      return usoInsumosProducao(produto, Number(producao.quantidade) || 0);
+    }
+
+    function ajustarEstoquePorUsoInsumos(uso, fator) {
+      (uso || []).forEach(item => {
+        const insumo = findInsumo(item.insumoId);
+        if (!insumo) return;
+        insumo.estoque = Math.round((Number(insumo.estoque || 0) + Number(item.qtd || 0) * fator) * 10000) / 10000;
+      });
+    }
+
     let ROUTE = window.ROUTE = 'dashboard';
     let SALE_CART = [];
     let BIPAGEM_TIPO = 'venda';
@@ -2463,13 +2486,16 @@ ${baseConfig.cuidados}
             if (usados > 0) return toast('Não é possível trocar o produto: ' + usados + ' etiqueta(s) deste lote já foram baixadas (vendidas, doadas ou perdidas).', 'err');
             if (!confirm('Trocar o produto gera novos códigos de etiqueta para este lote. As etiquetas já impressas deixam de valer e precisam ser reimpressas. Continuar?')) return;
             if (produtoAnt) {
+              ajustarEstoquePorUsoInsumos(insumosConsumidosProducao(prod, produtoAnt), 1);
               produtoAnt.estoque = Math.max(0, produtoAnt.estoque - prod.quantidade);
-              deduzInsumos(produtoAnt, -prod.quantidade);
             }
             produto.estoque += qtd;
             deduzInsumos(produto, qtd);
+            prod.insumosConsumidos = usoInsumosProducao(produto, qtd);
             prod.itens = Array.from({ length: qtd }, (_, i) => ({ codigo: `${produto.sku}-${prod.lote}-${i + 1}`, status: 'disponivel' }));
           } else {
+            const quantidadeAnterior = Number(prod.quantidade) || 0;
+            const usoAnterior = insumosConsumidosProducao(prod, produto);
             const diff = qtd - prod.quantidade;
             if (diff < 0 && disponiveis.length < -diff) {
               return toast('Este lote só tem ' + disponiveis.length + ' etiqueta(s) disponível(is); não dá para reduzir para ' + qtd + '.', 'err');
@@ -2486,7 +2512,14 @@ ${baseConfig.cuidados}
             prod.itens = itens;
             if (diff !== 0) {
               produto.estoque = Math.max(0, produto.estoque + diff);
-              deduzInsumos(produto, diff);
+              if (diff > 0) {
+                deduzInsumos(produto, diff);
+                prod.insumosConsumidos = [...usoAnterior, ...usoInsumosProducao(produto, diff)];
+              } else {
+                const proporcaoRestante = quantidadeAnterior > 0 ? qtd / quantidadeAnterior : 0;
+                ajustarEstoquePorUsoInsumos(usoAnterior, proporcaoRestante - 1);
+                prod.insumosConsumidos = usoAnterior.map(item => ({ ...item, qtd: item.qtd * proporcaoRestante }));
+              }
             }
           }
           prod.quantidade = qtd;
@@ -2524,6 +2557,7 @@ ${baseConfig.cuidados}
           sequenciaReceita: loteGerado.sequencia,
           produtoId,
           quantidade: qtd,
+          insumosConsumidos: usoInsumosProducao(produto, qtd),
           dataFabricacao: dataFab,
           dataValidade: dataVal,
           itens
@@ -2545,6 +2579,14 @@ ${baseConfig.cuidados}
         (usados > 0 ? '\n' + usados + ' já baixada(s) (vendas, doações ou perdas) não serão descontadas de novo.' : '');
       if (!confirm(msg)) return;
       const produto = findProduto(prod.produtoId);
+      const quantidadeProduzida = Number(prod.quantidade) || 0;
+      if (disp > 0 && quantidadeProduzida > 0) {
+        const uso = insumosConsumidosProducao(prod, produto).map(item => ({
+          ...item,
+          qtd: item.qtd * (disp / quantidadeProduzida)
+        }));
+        ajustarEstoquePorUsoInsumos(uso, 1);
+      }
       if (produto) produto.estoque = Math.max(0, produto.estoque - disp);
       DB.producoes = DB.producoes.filter(p => p.id !== id);
       persist('produtos', 'producoes');
