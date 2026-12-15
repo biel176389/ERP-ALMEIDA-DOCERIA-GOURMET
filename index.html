@@ -507,6 +507,47 @@ console.log("Firebase e Autenticação inicializados com sucesso!");
   .icon-btn { background: none; border: none; cursor: pointer; color: var(--muted); padding: 8px; border-radius: 6px; }
   .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
 
+  #labelsSheet .label-card { cursor:zoom-in; transition:transform .18s ease, box-shadow .18s ease; }
+  #labelsSheet .label-card:hover,#labelsSheet .label-card:focus-visible { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.16); outline:2px solid var(--wine); outline-offset:3px; }
+  .etq-detail-overlay { position:fixed; inset:0; z-index:10050; display:flex; align-items:center; justify-content:center; padding:clamp(12px,3vw,36px); background:rgba(9,11,13,.78); opacity:0; backdrop-filter:blur(5px); transition:opacity .24s ease; }
+  .etq-detail-overlay.is-open { opacity:1; }
+  .etq-detail-overlay.is-closing { opacity:0; }
+  .etq-detail-shell { width:min(1080px,100%); max-height:calc(100dvh - 2 * clamp(12px,3vw,36px)); overflow:auto; border:1px solid var(--line); border-radius:20px; background:var(--surface); color:var(--ink); box-shadow:0 24px 90px rgba(0,0,0,.4); transform:translateY(22px) scale(.96); opacity:.7; transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .28s ease; }
+  .etq-detail-overlay.is-open .etq-detail-shell { transform:translateY(0) scale(1); opacity:1; }
+  .etq-detail-overlay.is-closing .etq-detail-shell { transform:translateY(12px) scale(.97); opacity:0; }
+  .etq-detail-head { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; padding:22px 26px; border-bottom:1px solid var(--line); }
+  .etq-detail-eyebrow { color:var(--wine); font-size:10px; letter-spacing:.14em; font-weight:800; }
+  .etq-detail-head h2 { margin-top:4px; }
+  .etq-detail-head p { margin:4px 0 0; color:var(--muted); font:12px 'IBM Plex Mono',monospace; }
+  .etq-detail-close { width:40px; height:40px; flex:0 0 40px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); color:var(--ink); font-size:27px; line-height:1; cursor:pointer; }
+  .etq-detail-content { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(240px,.8fr); align-items:center; gap:28px; padding:28px; }
+  .etq-detail-preview { min-height:360px; display:flex; align-items:center; justify-content:center; padding:24px; overflow:auto; border:1px solid var(--line); border-radius:16px; background:var(--surface-2); }
+  .etq-detail-card { width:min(100%,700px)!important; min-height:350px!important; height:auto!important; aspect-ratio:1.65; padding:clamp(18px,3vw,38px)!important; gap:16px!important; box-shadow:0 10px 35px rgba(0,0,0,.16); flex-shrink:0; }
+  .etq-detail-card.orient-vertical { width:min(100%,480px)!important; aspect-ratio:.78; }
+  .etq-detail-card .label-name { font-size:clamp(22px,3vw,46px)!important; }
+  .etq-detail-card .label-num { font-size:clamp(18px,2.3vw,32px)!important; }
+  .etq-detail-card .label-lote,.etq-detail-card .label-contact-title,.etq-detail-card .label-contact-line { font-size:clamp(13px,1.5vw,19px)!important; }
+  .etq-detail-card .label-qr-frame img { width:clamp(120px,18vw,220px)!important; height:clamp(120px,18vw,220px)!important; }
+  .etq-detail-card .label-code { font-size:clamp(11px,1.2vw,15px)!important; }
+  .etq-detail-info { padding:4px; }
+  .etq-detail-status { display:flex; align-items:center; gap:9px; margin-bottom:20px; padding:12px 14px; border:1px solid var(--green); border-radius:12px; background:var(--green-light); color:var(--green); font-weight:800; }
+  .etq-detail-status span { width:9px; height:9px; border-radius:50%; background:currentColor; box-shadow:0 0 0 4px color-mix(in srgb,currentColor 18%,transparent); }
+  .etq-detail-row { display:flex; flex-direction:column; gap:3px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .etq-detail-row span { color:var(--muted); font-size:12px; }
+  .etq-detail-row b { color:var(--ink); font-size:15px; overflow-wrap:anywhere; }
+  .etq-detail-code { font-family:'IBM Plex Mono',monospace; }
+  .etq-detail-hint { margin:18px 0 0; color:var(--muted); font-size:12px; }
+  @media(max-width:700px) {
+    .etq-detail-overlay { padding:8px; align-items:flex-end; }
+    .etq-detail-shell { max-height:calc(100dvh - 16px); border-radius:18px 18px 10px 10px; }
+    .etq-detail-head { padding:16px 18px; }
+    .etq-detail-content { grid-template-columns:1fr; gap:16px; padding:16px; }
+    .etq-detail-preview { min-height:230px; padding:12px; }
+    .etq-detail-card { min-height:230px!important; }
+    .etq-detail-card.orient-vertical { min-height:330px!important; }
+    .etq-detail-info { padding:0 4px 12px; }
+  }
+  @media(prefers-reduced-motion:reduce) { .etq-detail-overlay,.etq-detail-shell,#labelsSheet .label-card { transition:none!important; } }
   .label-card {
     --lq: clamp(40px, calc(var(--lbl-w, 9cm) * 0.26), 150px);
     position: relative; width: var(--lbl-w, 9cm); min-height: var(--lbl-h, 4cm);
@@ -3666,6 +3707,63 @@ ${baseConfig.cuidados}
         </div>
       `;
     }
+
+    function abrirDetalheEtiqueta(card) {
+      if (!card || card.closest('#etqDetailOverlay, .etq-editor-modal')) return;
+      const root = document.getElementById('modalRoot');
+      if (!root) return;
+      const product = card.querySelector('.label-name')?.textContent?.trim() || 'Produto';
+      const code = card.querySelector('.label-code')?.textContent?.trim() || '';
+      const loteText = card.querySelector('.label-lote')?.textContent || '';
+      const lote = (loteText.match(/LOTE:\\s*([^\\n]+)/i) || [,'—'])[1].trim();
+      const validade = (loteText.match(/VAL:\\s*([^\\n]+)/i) || [,'—'])[1].trim();
+      const number = card.querySelector('.label-num')?.textContent?.trim() || '';
+      const preview = card.cloneNode(true);
+      preview.classList.add('etq-detail-card');
+      preview.setAttribute('aria-hidden', 'true');
+      window.__etqBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      root.innerHTML = '<div class="etq-detail-overlay" id="etqDetailOverlay" role="dialog" aria-modal="true" aria-label="Detalhes da etiqueta" onclick="if(event.target===this)fecharDetalheEtiqueta()">' +
+        '<section class="etq-detail-shell"><header class="etq-detail-head"><div><span class="etq-detail-eyebrow">DETALHES DA ETIQUETA</span><h2>' + esc(product) + '</h2><p>' + esc(code) + '</p></div>' +
+        '<button type="button" class="etq-detail-close" aria-label="Fechar detalhes" onclick="fecharDetalheEtiqueta()">×</button></header>' +
+        '<div class="etq-detail-content"><div class="etq-detail-preview"></div><aside class="etq-detail-info">' +
+        '<div class="etq-detail-status"><span></span> Disponível em estoque</div>' +
+        '<div class="etq-detail-row"><span>Produto</span><b>' + esc(product) + '</b></div>' +
+        '<div class="etq-detail-row"><span>Etiqueta</span><b>' + esc(number) + '</b></div>' +
+        '<div class="etq-detail-row"><span>Lote</span><b>' + esc(lote) + '</b></div>' +
+        '<div class="etq-detail-row"><span>Validade</span><b>' + esc(validade) + '</b></div>' +
+        '<div class="etq-detail-row"><span>Código</span><b class="etq-detail-code">' + esc(code) + '</b></div>' +
+        '<p class="etq-detail-hint">O QR Code desta etiqueta está pronto para leitura.</p></aside></div></section></div>';
+      root.querySelector('.etq-detail-preview')?.appendChild(preview);
+      requestAnimationFrame(() => document.getElementById('etqDetailOverlay')?.classList.add('is-open'));
+      root.querySelector('.etq-detail-close')?.focus();
+    }
+
+    function fecharDetalheEtiqueta() {
+      const overlay = document.getElementById('etqDetailOverlay');
+      if (!overlay) return;
+      overlay.classList.remove('is-open');
+      overlay.classList.add('is-closing');
+      setTimeout(() => {
+        if (overlay.isConnected) overlay.remove();
+        document.body.style.overflow = window.__etqBodyOverflow || '';
+        window.__etqBodyOverflow = '';
+      }, 220);
+    }
+    window.abrirDetalheEtiqueta = abrirDetalheEtiqueta;
+    window.fecharDetalheEtiqueta = fecharDetalheEtiqueta;
+
+    document.addEventListener('click', event => {
+      const card = event.target.closest('#labelsSheet .label-card');
+      if (card) abrirDetalheEtiqueta(card);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && document.getElementById('etqDetailOverlay')) fecharDetalheEtiqueta();
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('#labelsSheet .label-card')) {
+        event.preventDefault();
+        abrirDetalheEtiqueta(event.target);
+      }
+    });
 
     function abrirEditorEtiqueta() {
       const l = DB.etiquetaLayout || (DB.etiquetaLayout = defaultEtiquetaLayout());
