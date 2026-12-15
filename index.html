@@ -3717,9 +3717,9 @@ ${baseConfig.cuidados}
       const code = card.querySelector('.label-code')?.textContent?.trim() || '';
       const stockItem = (DB.producoes || []).flatMap(pr => pr.itens || []).find(item => item.codigo === code);
       const etiquetaDisponivel = !!stockItem && bipItemDisponivel(stockItem);
-      const loteText = card.querySelector('.label-lote')?.textContent || '';
-      const lote = (loteText.match(/LOTE:\s*([^\n]+)/i) || [,'—'])[1].trim();
-      const validade = (loteText.match(/VAL:\s*([^\n]+)/i) || [,'—'])[1].trim();
+      const loteFields = [...(card.querySelectorAll('.label-lote span') || [])].map(el => el.textContent.trim());
+      const lote = (loteFields.find(t => /^LOTE:/i.test(t)) || '').replace(/^LOTE:\s*/i, '').trim() || '—';
+      const validade = (loteFields.find(t => /^VAL:/i.test(t)) || '').replace(/^VAL:\s*/i, '').trim() || '—';
       const number = card.querySelector('.label-num')?.textContent?.trim() || '';
       const preview = card.cloneNode(true);
       preview.classList.add('etq-detail-card');
