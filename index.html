@@ -1260,6 +1260,27 @@ html, body { height:auto; min-height:100%; overflow-y:auto!important; }
   #cameraReader #cameraReader-box, #cameraReader #cameraReader__scan_region { height:100%!important; }
 }
 </style>
+<style id="highlighted-checkbox-cells">
+.checkbox-cell {
+  position:relative;display:flex!important;align-items:center;gap:10px;width:100%;
+  min-height:44px;margin:5px 0!important;padding:9px 13px!important;
+  border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  color:var(--ink);text-transform:none!important;cursor:pointer;user-select:none;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.checkbox-cell:hover:not(.is-disabled) { border-color:var(--wine);transform:translateY(-1px); }
+.checkbox-cell.is-selected { border-color:var(--wine);background:var(--wine-light);box-shadow:inset 3px 0 var(--wine); }
+.checkbox-cell.is-selected::after { content:"✓";margin-left:auto;color:var(--wine-dark);font-size:15px;font-weight:900; }
+.checkbox-cell:focus-within { outline:2px solid var(--wine);outline-offset:2px; }
+.checkbox-cell.is-disabled { opacity:.48!important;cursor:not-allowed; }
+.checkbox-cell input[type="checkbox"] {
+  position:absolute!important;width:1px!important;height:1px!important;min-width:1px!important;
+  margin:0!important;padding:0!important;opacity:0!important;overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;
+}
+.checkbox-cell-inline { display:inline-flex!important;width:auto;min-height:34px;margin:3px 5px 3px 0!important;padding:5px 9px!important;vertical-align:middle; }
+@media(prefers-reduced-motion:reduce) { .checkbox-cell { transition:none; } }
+</style>
 </head>
 <body>
 
@@ -5437,6 +5458,31 @@ ${baseConfig.cuidados}
  let salvo='light';try{salvo=localStorage.getItem(KEY)||'light'}catch(e){}
  aplicarTema(salvo);
  window.addEventListener('storage',function(e){if(e.key===KEY)aplicarTema(e.newValue||'light')});
+})();
+</script>
+<script id="highlighted-checkbox-behavior">
+(function(){
+  function syncCheckbox(input){
+    const cell=input.closest('label') || input.parentElement;
+    if(!cell)return;
+    cell.classList.add('checkbox-cell');
+    cell.classList.toggle('is-selected',!!input.checked);
+    cell.classList.toggle('is-disabled',!!input.disabled);
+    if(input.hasAttribute('data-modulo-uid'))cell.classList.add('checkbox-cell-inline');
+  }
+  function decorate(root){
+    if(root.matches && root.matches('input[type="checkbox"]'))syncCheckbox(root);
+    if(root.querySelectorAll)root.querySelectorAll('input[type="checkbox"]').forEach(syncCheckbox);
+  }
+  decorate(document);
+  document.addEventListener('change',function(event){
+    if(event.target.matches('input[type="checkbox"]'))syncCheckbox(event.target);
+  });
+  new MutationObserver(function(records){
+    records.forEach(record=>record.addedNodes.forEach(node=>{
+      if(node.nodeType===1)decorate(node);
+    }));
+  }).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
 </body>
