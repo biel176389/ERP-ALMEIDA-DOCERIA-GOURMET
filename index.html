@@ -2324,7 +2324,7 @@ ${baseConfig.cuidados}
 
       const content = `
         <div class="modal-backdrop" onclick="fecharModal(event)">
-          <div class="modal" style="max-width: 600px;">
+          <div class="modal product-edit-modal" style="max-width: 600px;">
             <div class="modal-head">
               <h3>${id ? 'Editar Produto' : 'Novo Produto'}</h3>
               <button class="modal-close" onclick="fecharModalDirect()">×</button>
@@ -5569,8 +5569,12 @@ ${baseConfig.cuidados}
     .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(3){width:18%}
     .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(5),
     .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(5){width:12%}
-    .dashboard-panel-v2 .chart-wrap,.dashboard-panel-v2 .dashboard-chart-tall{height:200px!important}
-  }
+    .dashboard-panel-v2 .chart-wrap,.dashboard-panel-v2 .dashboard-chart-tall{height:20
+/* O modal da ficha técnica mantém cabeçalho e ações visíveis enquanto o formulário rola. */
+.product-edit-modal{display:flex;flex-direction:column;max-height:calc(100dvh - 48px);overflow:hidden}
+.product-edit-modal>.modal-head,.product-edit-modal>.modal-foot{flex:0 0 auto}
+.product-edit-modal>.modal-body{flex:1 1 auto;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(max-width:880px){.product-edit-modal{max-height:calc(94svh - env(safe-area-inset-top))!important}}
 </style>
 </body>
 </html>
