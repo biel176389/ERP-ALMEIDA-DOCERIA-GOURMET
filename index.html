@@ -5140,20 +5140,31 @@ ${baseConfig.cuidados}
   // Planejamento Financeiro: leitura consolidada, sem alterar o fluxo de caixa.
   function resumoPlanejamentoFinanceiro(){
     const base=resumoLucro();
+    // Margem elegível: vendas recebidas, após custo conhecido dos produtos e comissões.
+    // Vendas de vendedores aguardando acerto e custos desconhecidos ficam fora.
     const vendasElegiveis=(DB.vendas||[]).filter(v=>!(window.vendaAguardandoAcerto&&window.vendaAguardandoAcerto(v)));
-    let margem=0, incompletas=0;
-    vendasElegiveis.forEach(v=>{const custo=saleCost(v);if(!Number.isFinite(custo)){incompletas++;return;}margem+=saleTotal(v)-custo-saleCommission(v);});
-    margem=Math.max(0,margem);
+    let margemCalculada=0, incompletas=0, vendasConsideradas=0;
+    vendasElegiveis.forEach(v=>{
+      const custo=saleCost(v);
+      if(!Number.isFinite(custo)||custo<0){incompletas++;return;}
+      margemCalculada+=saleTotal(v)-custo-saleCommission(v);
+      vendasConsideradas++;
+    });
+    // Margens negativas de vendas individuais compensam as positivas antes do piso zero.
+    const margem=Math.max(0,margemCalculada);
     const cfg=DB.config||{};
     const pGiro=Math.max(0,Number(cfg.pctCapitalGiro)||0),pSeg=Math.max(0,Number(cfg.pctReservaSeguranca)||0),pExp=Math.max(0,Number(cfg.pctExpansao)||0),pPro=Math.max(0,Number(cfg.pctPlanejamentoProlabore ?? cfg.pctProlaboreVenda)||0);
     const pctTotal=pGiro+pSeg+pExp+pPro;
     const saldoCaixa=Number(base.saldoCaixa)||0;
+    // Margem é resultado gerencial, não dinheiro. A distribuição planejada não pode
+    // ultrapassar o saldo positivo realmente existente no caixa.
+    const baseDistribuicao=Math.max(0,Math.min(margem,saldoCaixa));
     const meta=Math.max(0,Number(cfg.metaReservaSeguranca)||2000);
-    const reservaSeguranca=Math.max(0,margem*pSeg/100);
-    const valorAlocado = categoria => (DB.caixa || []).filter(l => l.tipo === 'saida' && String(l.categoria || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === categoria).reduce((s, l) => s + Math.max(0, Number(l.valor) || 0), 0);
+    const reservaSeguranca=baseDistribuicao*pSeg/100;
+    const valorAlocado = categoria => (DB.caixa || []).filter(l => l.tipo === 'saida' && String(l.categoria || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLowerCase() === categoria).reduce((s, l) => s + Math.max(0, Number(l.valor) || 0), 0);
     const realizadoGiro=valorAlocado('capital de giro'), realizadoSeg=valorAlocado('reserva de seguranca'), realizadoExp=valorAlocado('reserva de expansao'), realizadoPro=Math.max(0,Number(base.prolaboreAcumulado)||0);
-    const capitalGiro=margem*pGiro/100, expansao=margem*pExp/100, prolabore=margem*pPro/100;
-    return {base,margem,incompletas,pGiro,pSeg,pExp,pPro,pctTotal,meta,reservaSeguranca,capitalGiro,expansao,prolabore,saldoCaixa,prolaboreDisponivel:base.disponivel, realizado:{capitalGiro:realizadoGiro,reservaSeguranca:realizadoSeg,expansao:realizadoExp,prolabore:realizadoPro}, diferenca:{capitalGiro:realizadoGiro-capitalGiro,reservaSeguranca:realizadoSeg-reservaSeguranca,expansao:realizadoExp-expansao,prolabore:realizadoPro-prolabore}};
+    const capitalGiro=baseDistribuicao*pGiro/100, expansao=baseDistribuicao*pExp/100, prolabore=baseDistribuicao*pPro/100;
+    return {base,margem,margemCalculada,baseDistribuicao,vendasConsideradas,incompletas,pGiro,pSeg,pExp,pPro,pctTotal,meta,reservaSeguranca,capitalGiro,expansao,prolabore,saldoCaixa,prolaboreDisponivel:base.disponivel, realizado:{capitalGiro:realizadoGiro,reservaSeguranca:realizadoSeg,expansao:realizadoExp,prolabore:realizadoPro}, diferenca:{capitalGiro:realizadoGiro-capitalGiro,reservaSeguranca:realizadoSeg-reservaSeguranca,expansao:realizadoExp-expansao,prolabore:realizadoPro-prolabore}};
   }
   window.viewPlanejamentoFinanceiro=function(){
     if(!isAdmin()) return '';
@@ -5242,7 +5253,7 @@ ${baseConfig.cuidados}
         <div class="planning-head"><div><h2>Planejamento Financeiro</h2><p>Uma visão clara de quanto o negócio gera e como o dinheiro está sendo direcionado.</p></div></div>
         <div class="planning-summary">
           <div class="planning-metric"><span>Saldo atual em caixa</span><strong>${money(r.saldoCaixa)}</strong></div>
-          <div class="planning-metric"><span>Margem acumulada elegível</span><strong>${money(r.margem)}</strong></div>
+          <div class="planning-metric"><span>Margem de contribuição acumulada elegível</span><strong>${money(r.margem)}</strong></div>
           <div class="planning-metric"><span>Pró-labore disponível</span><strong>${money(r.prolaboreDisponivel)}</strong></div>
         </div>
         <div class="planning-grid">
@@ -5253,7 +5264,7 @@ ${baseConfig.cuidados}
               <tr><td><b>Reserva de expansão</b><div class="hint">Saídas categorizadas no fluxo de caixa</div></td><td>${money(r.expansao)}</td><td>${money(r.realizado.expansao)}</td><td><b>${diferencaLabel(r.diferenca.expansao)}</b></td></tr>
               <tr><td><b>Pró-labore</b><div class="hint">Saldo disponível para saque</div></td><td>${money(r.prolabore)}</td><td><b>${money(r.realizado.prolabore)}</b><div class="hint">Acumulado automaticamente nas vendas</div></td><td><b>${diferencaLabel(r.diferenca.prolabore)}</b></td></tr>
             </tbody></table></div>
-            <div class="planning-foot" style="margin-top:12px">O realizado de capital de giro e reservas é somado automaticamente pelas saídas registradas com essas categorias no fluxo de caixa. O pró-labore é acumulado pelas vendas elegíveis.</div>
+            <div class="planning-foot" style="margin-top:12px">A margem elegível considera vendas recebidas, menos custo dos produtos e comissões, desde o início do histórico. Vendas aguardando acerto e vendas sem custo completo ficam fora. O planejado usa como base o menor valor entre essa margem e o saldo positivo em caixa (${money(r.baseDistribuicao)}). Despesas só reduzem essa disponibilidade quando já estão registradas no fluxo de caixa. O realizado de capital de giro e reservas é somado pelas saídas registradas nessas categorias; o pró-labore é acumulado pelas vendas elegíveis.</div>
           </section>
           <section class="planning-panel"><h3>Meta da reserva</h3><p>Primeiro objetivo: formar uma reserva de segurança de ${money(r.meta)}.</p>
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><strong style="font-size:24px">${money(r.realizado.reservaSeguranca)}</strong><span class="hint">${pct(progresso)} da meta</span></div>
