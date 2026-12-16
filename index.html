@@ -5486,5 +5486,49 @@ ${baseConfig.cuidados}
   #app .content{height:auto!important;max-height:none!important;overflow:visible!important}
   @media(max-width:880px){html{height:100%!important}body{height:100dvh!important;min-height:0!important}}
 </style>
+<style id="almeida-mobile-chart-refinement">
+  .dashboard-content-grid,.dashboard-extra-grid,.dashboard-panel-v2,.dashboard-panel-v2 .chart-wrap{min-width:0;max-width:100%}
+  .dashboard-panel-v2{overflow:hidden}
+  .dashboard-panel-v2 .chart-wrap{position:relative;width:100%;overflow:hidden}
+  .dashboard-panel-v2 .chart-wrap canvas{display:block;max-width:100%!important}
+  @media(max-width:760px){
+    #app .content{width:100%;max-width:100%;padding:12px 12px 84px}
+    .dashboard-v2{width:100%;gap:11px}
+    .dashboard-heading{gap:8px;padding:2px 0 4px}
+    .dashboard-heading h2{font-size:23px}
+    .dashboard-heading-date{max-width:100%;white-space:nowrap}
+    .dashboard-kpis-v2{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+    .dashboard-kpi-v2{padding:12px 11px}
+    .dashboard-kpi-v2 .dashboard-kpi-label{font-size:10px;line-height:1.25}
+    .dashboard-kpi-v2 .dashboard-kpi-value{font-size:clamp(17px,5vw,21px);overflow-wrap:anywhere}
+    .dashboard-kpi-v2 .dashboard-kpi-foot{font-size:9px;line-height:1.35}
+    .dashboard-content-grid,.dashboard-extra-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+    .dashboard-panel-v2{padding:13px}
+    .dashboard-panel-v2 .dashboard-panel-head{gap:8px;margin-bottom:9px}
+    .dashboard-panel-v2 .dashboard-panel-head>div{min-width:0;max-width:100%}
+    .dashboard-panel-v2 .dashboard-panel-head>div:last-child{width:100%;overflow-x:auto}
+    .dashboard-panel-v2 .dashboard-panel-head .pill-tabs{display:flex;flex-wrap:nowrap;max-width:100%;overflow-x:auto;gap:5px}
+    .dashboard-panel-v2 .chart-wrap,.dashboard-panel-v2 .dashboard-chart-tall{height:220px!important}
+    .dashboard-extra-grid{padding:8px}
+    .table-wrap{max-width:100%;overflow-x:auto}
+    .table-wrap table{min-width:500px!important}
+    .table-wrap th,.table-wrap td{padding:8px 7px;font-size:11px}
+    .modal{width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);overflow:hidden}
+    .modal-body{max-height:calc(100dvh - 150px);overflow-y:auto}
+    .field,.field-row,.input,select,textarea{min-width:0;max-width:100%}
+    .field-row{gap:10px}
+    .btn,.icon-btn{min-height:40px}
+  }
+  @media(max-width:420px){
+    #app .content{padding-right:10px;padding-left:10px}
+    .dashboard-kpis-v2{gap:7px!important}
+    .dashboard-kpi-v2{padding:10px}
+    .dashboard-kpi-v2 .dashboard-kpi-top{gap:4px}
+    .dashboard-kpi-v2 .dashboard-kpi-icon{flex-basis:26px;width:26px;height:26px}
+    .dashboard-panel-v2{padding:11px}
+    .dashboard-panel-v2 .chart-wrap,.dashboard-panel-v2 .dashboard-chart-tall{height:205px!important}
+    .table-wrap table{min-width:480px!important}
+  }
+</style>
 </body>
 </html>
