@@ -5672,6 +5672,102 @@ ${baseConfig.cuidados}
     .product-recipe-modal .modal-body{padding:14px 13px}
     .product-recipe-modal .recipe-row{grid-template-columns:minmax(0,1fr) minmax(84px,.45fr) 40px;gap:6px}
   }
+
+  /* Etiquetas: impedir colisão entre lote/validade e QR Code */
+  .label-card .label-body { align-items: stretch; min-width: 0; }
+  .label-card .label-main { min-width: 0; overflow: hidden; }
+  .label-card .label-lote {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+    line-height: 1.3;
+  }
+  .label-card .label-lote > span {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .label-card .label-qr-block {
+    flex: 0 0 var(--lq);
+    width: var(--lq);
+    min-width: 0;
+    align-self: flex-end;
+  }
+  .label-card .label-qr-frame,
+  .label-card .label-qr-frame img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  .label-card .label-code {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    line-height: 1.2;
+  }
+
+  /* Pré-visualização do detalhe: usa a largura real do celular */
+  .etq-detail-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 700px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    aspect-ratio: auto !important;
+    flex: 1 1 auto !important;
+    padding: clamp(12px, 3vw, 24px) !important;
+    gap: clamp(8px, 2vw, 14px) !important;
+  }
+  .etq-detail-card .label-header { min-width: 0; gap: 8px; }
+  .etq-detail-card .label-name {
+    min-width: 0;
+    font-size: clamp(18px, 4.8vw, 34px) !important;
+    overflow-wrap: anywhere;
+  }
+  .etq-detail-card .label-num {
+    font-size: clamp(15px, 3.8vw, 26px) !important;
+    padding-left: 2px;
+  }
+  .etq-detail-card .label-body {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) clamp(88px, 25%, 160px);
+    align-items: end;
+    gap: clamp(8px, 2vw, 16px);
+  }
+  .etq-detail-card .label-main { min-width: 0; overflow: hidden; }
+  .etq-detail-card .label-lote,
+  .etq-detail-card .label-contact-title,
+  .etq-detail-card .label-contact-line {
+    font-size: clamp(10px, 2.5vw, 15px) !important;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .etq-detail-card .label-qr-block {
+    width: 100%;
+    min-width: 0;
+    justify-self: end;
+  }
+  .etq-detail-card .label-qr-frame img {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1;
+    object-fit: contain;
+  }
+  .etq-detail-card .label-code {
+    font-size: clamp(8px, 2vw, 12px) !important;
+    text-align: center;
+  }
+  @media (max-width: 420px) {
+    .etq-detail-card .label-body {
+      grid-template-columns: minmax(0, 1fr) 88px;
+      gap: 8px;
+    }
+    .etq-detail-card .label-name { font-size: clamp(17px, 5vw, 22px) !important; }
+    .etq-detail-card .label-num { font-size: clamp(14px, 4vw, 18px) !important; }
+  }
+
 </style>
 </body>
 </html>
