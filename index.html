@@ -5530,5 +5530,47 @@ ${baseConfig.cuidados}
     .table-wrap table{min-width:480px!important}
   }
 </style>
+<style id="almeida-mobile-table-and-chart-fit">
+  .dashboard-panel-v2 .chart-wrap{height:230px!important;overflow:hidden}
+  .dashboard-panel-v2 .chart-wrap canvas{width:100%!important;height:100%!important}
+  .dashboard-more{margin-top:4px}
+  .dashboard-more summary{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;padding:15px 17px}
+  .dashboard-more summary>span:first-child{display:flex;flex:1 1 auto;min-width:0;flex-direction:column;gap:4px}
+  .dashboard-more summary b{display:block}
+  .dashboard-more summary small{display:block;line-height:1.4}
+  @media(max-width:760px){
+    .table-wrap{overscroll-behavior-x:contain;scrollbar-width:thin}
+    .table-wrap:has(tr[data-edit-kind="venda"]) table{width:100%;min-width:100%!important;table-layout:fixed}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(1),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(1){width:20%}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(2),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(2){width:42%}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(3),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(3){width:17%}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(4),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(4){width:12%}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(5),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(5){width:9%}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th,
+    .table-wrap:has(tr[data-edit-kind="venda"]) td{padding:7px 4px;font-size:10px;white-space:normal;overflow-wrap:anywhere}
+    .table-wrap:has(tr[data-edit-kind="venda"]) .mono{overflow-wrap:anywhere}
+    .table-wrap:has(tr[data-edit-kind="venda"]) .btn-delete-icon{width:30px;height:30px;min-width:30px;padding:0}
+    .dashboard-panel-v2 .chart-wrap,.dashboard-panel-v2 .dashboard-chart-tall{height:210px!important}
+    .dashboard-more summary{align-items:flex-start;padding:13px 14px}
+  }
+  @media(max-width:420px){
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(4),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(4){display:none}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(1),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(1){width:24%}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(2),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(2){width:46%}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(3),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(3){width:18%}
+    .table-wrap:has(tr[data-edit-kind="venda"]) th:nth-child(5),
+    .table-wrap:has(tr[data-edit-kind="venda"]) td:nth-child(5){width:12%}
+    .dashboard-panel-v2 .chart-wrap,.dashboard-panel-v2 .dashboard-chart-tall{height:200px!important}
+  }
+</style>
 </body>
 </html>
