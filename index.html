@@ -2368,15 +2368,12 @@ ${baseConfig.cuidados}
                   <input type="number" min="0" step="1" id="prdEstoqueMin" class="input" value="${prod.estoqueMin}">
                 </div>
               </div>
+              <input type="hidden" id="prdRendimento" value="${prod.rendimento || 1}">
               <div class="divider"></div>
-              <h4>Ficha Técnica / Receita</h4>
-              <div class="field" style="margin-top:8px; max-width:260px;">
-                <label>Rendimento da receita (quantas unidades essa Ficha Técnica produz)</label>
-                <input type="number" min="1" step="1" id="prdRendimento" class="input" value="${prod.rendimento || 1}">
+              <div class="field" style="margin-top:8px;">
+                <button type="button" class="btn btn-secondary" onclick="abrirReceitaProduto()" style="min-width:140px;">Receita</button>
+                <small class="hint" id="prdReceitaResumo" style="display:block;margin-top:7px;">${(prod.receita || []).length} insumo(s) · rendimento de ${prod.rendimento || 1} unidade(s)</small>
               </div>
-              <p class="hint" style="margin:6px 0 4px;">Informe abaixo a quantidade de cada insumo gasta para produzir <b>o rendimento acima</b> (ex: se a receita rende 32 unidades, informe o total usado para as 32 — não é por unidade). O sistema calcula a baixa proporcional sozinho quando a produção for registrada.</p>
-              <div id="recipeContainer" style="margin-top: 10px;"></div>
-              <button class="btn btn-secondary btn-sm" onclick="addRecipeRow()" style="margin-top:8px;">+ Adicionar Insumo</button>
             </div>
             <div class="modal-foot">
               <button class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button>
@@ -2390,24 +2387,87 @@ ${baseConfig.cuidados}
       renderRecipeRows();
     }
 
+    function atualizarResumoReceita() {
+      const resumo = document.getElementById('prdReceitaResumo');
+      if (!resumo) return;
+      const rendimento = Number(document.getElementById('prdRendimento')?.value || 1);
+      resumo.textContent = `${(window.__activeRecipe || []).filter(r => r.insumoId && Number(r.qtd) > 0).length} insumo(s) · rendimento de ${rendimento} unidade(s)`;
+    }
+
+    function abrirReceitaProduto() {
+      const backdrop = document.querySelector('#modalRoot .modal-backdrop');
+      if (!backdrop) return;
+      document.querySelector('#modalRoot .recipe-modal-backdrop')?.remove();
+      window.__recipeDraft = (window.__activeRecipe || []).map(r => ({ ...r }));
+      const rendimentoAtual = document.getElementById('prdRendimento')?.value || '1';
+      const layer = document.createElement('div');
+      layer.className = 'recipe-modal-backdrop';
+      layer.setAttribute('role', 'presentation');
+      layer.innerHTML = `
+        <section class="modal product-recipe-modal" role="dialog" aria-modal="true" aria-labelledby="recipeEditorTitle">
+          <div class="modal-head">
+            <h3 id="recipeEditorTitle">Receita do produto</h3>
+            <button type="button" class="modal-close" aria-label="Fechar receita" onclick="fecharReceitaProduto()">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="field" style="max-width:300px">
+              <label for="recipeYield">Rendimento da receita (unidades por lote)</label>
+              <input type="number" min="1" step="1" id="recipeYield" class="input" value="${esc(rendimentoAtual)}">
+            </div>
+            <p class="hint" style="margin:6px 0 12px">Informe a quantidade total de cada insumo usada para produzir o rendimento acima. A baixa proporcional é calculada quando a produção for registrada.</p>
+            <div id="recipeContainer"></div>
+            <button type="button" class="btn btn-secondary" onclick="addRecipeRow()" style="margin-top:8px">+ Adicionar insumo</button>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" onclick="fecharReceitaProduto()">Cancelar</button>
+            <button type="button" class="btn btn-primary" onclick="salvarRascunhoReceita()">Usar esta receita</button>
+          </div>
+        </section>`;
+      layer.addEventListener('click', event => {
+        if (event.target === layer) fecharReceitaProduto();
+      });
+      backdrop.appendChild(layer);
+      renderRecipeRows();
+      document.getElementById('recipeYield')?.focus();
+    }
+
     function renderRecipeRows() {
       const container = document.getElementById('recipeContainer');
       if (!container) return;
-      container.innerHTML = window.__activeRecipe.map((r, index) => `
+      const draft = window.__recipeDraft || [];
+      container.innerHTML = draft.map((r, index) => `
         <div class="recipe-row">
-          <select class="input" onchange="window.__activeRecipe[${index}].insumoId = this.value">
+          <select class="input" aria-label="Insumo da receita" onchange="window.__recipeDraft[${index}].insumoId = this.value">
             <option value="">Selecione Insumo...</option>
-            ${DB.insumos.map(i => `<option value="${i.id}" ${i.id === r.insumoId ? 'selected' : ''}>${esc(i.nome)} (${i.unidade})</option>`).join('')}
+            ${DB.insumos.map(i => `<option value="${esc(i.id)}" ${i.id === r.insumoId ? 'selected' : ''}>${esc(i.nome)} (${esc(i.unidade)})</option>`).join('')}
           </select>
-          <input type="number" step="0.001" placeholder="Qtd" class="input" value="${r.qtd}" onchange="window.__activeRecipe[${index}].qtd = parseFloat(this.value)||0">
-          <button type="button" class="icon-btn btn-delete-icon" title="Remover ingrediente da receita" aria-label="Remover ingrediente da receita" onclick="window.__activeRecipe.splice(${index},1); renderRecipeRows();">${iconeExcluirO5()}</button>
+          <input type="number" min="0" step="0.001" placeholder="Quantidade" aria-label="Quantidade do insumo" class="input" value="${esc(r.qtd ?? 0)}" onchange="window.__recipeDraft[${index}].qtd = parseFloat(this.value)||0">
+          <button type="button" class="icon-btn btn-delete-icon" title="Remover ingrediente da receita" aria-label="Remover ingrediente da receita" onclick="window.__recipeDraft.splice(${index},1); renderRecipeRows();">${iconeExcluirO5()}</button>
         </div>
       `).join('');
     }
 
     function addRecipeRow() {
-      window.__activeRecipe.push({ insumoId: '', qtd: 0 });
+      if (!Array.isArray(window.__recipeDraft)) window.__recipeDraft = [];
+      window.__recipeDraft.push({ insumoId: '', qtd: 0 });
       renderRecipeRows();
+    }
+
+    function fecharReceitaProduto() {
+      document.querySelector('#modalRoot .recipe-modal-backdrop')?.remove();
+      delete window.__recipeDraft;
+    }
+
+    function salvarRascunhoReceita() {
+      const rendimentoInput = document.getElementById('recipeYield');
+      const rendimento = rendimentoInput?.value === '' ? NaN : Number(rendimentoInput?.value);
+      if (!Number.isInteger(rendimento) || rendimento < 1) {
+        return toast('Informe um rendimento inteiro de pelo menos 1 unidade.', 'err');
+      }
+      window.__activeRecipe = (window.__recipeDraft || []).map(r => ({ ...r }));
+      document.getElementById('prdRendimento').value = String(rendimento);
+      atualizarResumoReceita();
+      fecharReceitaProduto();
     }
 
     function salvarProduto(id) {
@@ -4220,6 +4280,11 @@ ${baseConfig.cuidados}
     window.salvarInsumo = salvarInsumo;
     window.deletarInsumo = deletarInsumo;
     window.modalProduto = modalProduto;
+    window.abrirReceitaProduto = abrirReceitaProduto;
+    window.renderRecipeRows = renderRecipeRows;
+    window.addRecipeRow = addRecipeRow;
+    window.fecharReceitaProduto = fecharReceitaProduto;
+    window.salvarRascunhoReceita = salvarRascunhoReceita;
     window.salvarProduto = salvarProduto;
     window.deletarProduto = deletarProduto;
     window.modalProducao = modalProducao;
@@ -5580,6 +5645,21 @@ ${baseConfig.cuidados}
 <style id="dashboard-desktop-chart-sizing">
   @media (min-width: 761px) {
     .dashboard-panel-v2 .dashboard-chart-tall { height: 320px !important; }
+  }
+</style>
+
+<style id="product-recipe-editor-modal">
+  .recipe-modal-backdrop{position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,10,12,.58);backdrop-filter:blur(3px)}
+  .product-recipe-modal{display:flex;flex-direction:column;width:min(720px,calc(100vw - 40px));max-width:720px!important;max-height:calc(100dvh - 48px);overflow:hidden}
+  .product-recipe-modal>.modal-head,.product-recipe-modal>.modal-foot{flex:0 0 auto}
+  .product-recipe-modal>.modal-body{flex:1 1 auto;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .product-recipe-modal .recipe-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.45fr) 44px;align-items:center;gap:9px;margin:8px 0}
+  .product-recipe-modal .recipe-row .input{width:100%;min-width:0}
+  @media(max-width:760px){
+    .recipe-modal-backdrop{align-items:flex-end;padding:0}
+    .product-recipe-modal{width:100%;max-width:100%!important;max-height:calc(94svh - env(safe-area-inset-top));border-radius:18px 18px 0 0}
+    .product-recipe-modal .modal-body{padding:14px 13px}
+    .product-recipe-modal .recipe-row{grid-template-columns:minmax(0,1fr) minmax(84px,.45fr) 40px;gap:6px}
   }
 </style>
 </body>
