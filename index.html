@@ -47,8 +47,13 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
 // Cada aba mantém sua própria sessão de autenticação.
-// Assim, administrador e vendedor podem usar contas diferentes em abas separadas.
-await setPersistence(auth, browserSessionPersistence);
+// Se o navegador bloquear a persistência, a inicialização do Firebase continua
+// e o login ainda pode funcionar com a persistência padrão.
+try {
+  await setPersistence(auth, browserSessionPersistence);
+} catch (persistenceError) {
+  console.warn('Não foi possível definir a persistência da sessão; usando o padrão do Firebase:', persistenceError);
+}
 
 const db = getFirestore(app);
 const rtdb = getDatabase(app);
@@ -117,7 +122,8 @@ onAuthStateChanged(auth, async (user) => {
       // Normaliza (trim + minúsculas) para não cair no fallback por causa de
       // "Admin", "ADMIN " ou espaços digitados à mão no Firestore Console.
       const roleNormalizado = String(userData.role || '').trim().toLowerCase();
-      window.currentUserRole = allowedRoles.includes(roleNormalizado) ? roleNormalizado : 'vendedor';
+      // Perfil ausente ou inválido recebe o menor nível de acesso, nunca privilégios presumidos.
+      window.currentUserRole = allowedRoles.includes(roleNormalizado) ? roleNormalizado : 'visualizador';
       window.currentUserComissao = Number(userData.comissaoPorcentagem ?? 20);
       const modulosBase = {
         admin: ['dashboard','estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
@@ -139,10 +145,15 @@ onAuthStateChanged(auth, async (user) => {
       };
     } catch (roleError) {
       console.error('Falha ao carregar perfil RBAC:', roleError);
-      window.currentUserRole = 'vendedor';
+      // Sem conseguir ler o perfil, não presumir função de vendedor nem liberar o ERP.
+      window.currentUserRole = 'visualizador';
       window.currentUserComissao = 20;
-      window.currentUserModules = null;
-      window.currentUserProfile = { uid: user.uid, email: user.email || '', role: 'vendedor', comissaoPorcentagem: 20, modulosPermitidos: null };
+      window.currentUserModules = [];
+      window.currentUserProfile = { uid: user.uid, email: user.email || '', role: 'visualizador', comissaoPorcentagem: 20, modulosPermitidos: [] };
+      if (loginScreen) loginScreen.style.display = 'flex';
+      if (appScreen) appScreen.style.display = 'none';
+      toast('Sua conta foi autenticada, mas não foi possível carregar seu perfil. Verifique sua conexão e as permissões do Firestore.', 'err');
+      return;
     }
     if (loginScreen) loginScreen.style.display = 'none';
     if (appScreen) appScreen.style.display = 'flex';
@@ -1359,6 +1370,10 @@ tr.editable-row td { transition:background .16s ease; }
           Entrar com Apple
         </button>
       </div>
+    </div>
+  </div>
+
+  <div id="app">
     <nav class="sidebar">
       <div class="brand">
         <div class="brand-title">Almeida Doceria Gourmet</div>
