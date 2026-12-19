@@ -5151,8 +5151,11 @@ ${baseConfig.cuidados}
     const disponivel=Math.max(0,Math.min(liberado-prolaboreRetiradoAcum,saldoCaixa));
     const aReceber=(DB.vendas||[]).filter(v=>window.vendaAguardandoAcerto&&window.vendaAguardandoAcerto(v)).reduce((t,v)=>t+saleRepasse(v),0);
     const estInsumos=(DB.insumos||[]).reduce((t,i)=>t+Math.max(0,Number(i.estoque)||0)*(Number(i.custo)||0),0);
-    const estProdutos=(DB.produtos||[]).reduce((t,p)=>{ const cu=custoUnitarioProduto(p); return t+(cu!==null&&cu!==undefined?cu*Math.max(0,Number(p.estoque)||0):0); },0);
-    const capital=saldoCaixa+aReceber+estInsumos+estProdutos;
+    const produtosComEstoque=(DB.produtos||[]).filter(p=>Math.max(0,Number(p.estoque)||0)>0);
+    const custosProdutos=produtosComEstoque.map(p=>({p,cu:custoUnitarioProduto(p)}));
+    const estoqueProdutosCompleto=custosProdutos.every(x=>Number.isFinite(x.cu));
+    const estProdutos=estoqueProdutosCompleto?custosProdutos.reduce((t,x)=>t+x.cu*Math.max(0,Number(x.p.estoque)||0),0):null;
+    const capital=estoqueProdutosCompleto?saldoCaixa+aReceber+estInsumos+estProdutos:null;
     return {lista:lista,atual:meses[mesAtual],estimadoAcum:estimadoAcum,realAcum:ac,retiradoAcum:retiradoAcum,prolaboreRetiradoAcum:prolaboreRetiradoAcum,prolaboreAcumulado:prolaboreAcumulado,pct:pct,liberado:liberado,saldoCaixa:saldoCaixa,disponivel:disponivel,retido:ac-retiradoAcum,aReceber:aReceber,estInsumos:estInsumos,estProdutos:estProdutos,capital:capital};
   }
   window.resumoLucro=resumoLucro;
@@ -5189,7 +5192,7 @@ ${baseConfig.cuidados}
     if(!isAdmin()) return '';
     const r=resumoPlanejamentoFinanceiro(), b=r.base;
     const pct=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
-    const money=n=>fmtMoney(Number.isFinite(n)?n:0);
+    const money=n=>n===null||n===undefined?'Indisponível':fmtMoney(Number.isFinite(n)?n:0);
     const progresso=r.meta>0?Math.min(100,r.realizado.reservaSeguranca/r.meta*100):0;
     const inputMoney=n=>Math.max(0,Number(n)||0).toFixed(2);
     const diferencaLabel=n=>`${n>0?'Acima do planejado':n<0?'Abaixo do planejado':'Dentro do planejado'} · ${money(Math.abs(n))}`;
@@ -5301,7 +5304,7 @@ ${baseConfig.cuidados}
           ${item('Caixa',b.saldoCaixa,0,'Saldo registrado no fluxo de caixa')}
           ${item('A receber de vendedores',b.aReceber,0,'Vendas aguardando acerto')}
           ${item('Estoque de insumos',b.estInsumos,0,'Quantidade em estoque × custo unitário')}
-          ${item('Estoque de produtos',b.estProdutos,0,'Produtos com ficha técnica completa')}
+          ${item('Estoque de produtos',b.estProdutos,0,'Valorizado pelo custo real dos lotes disponíveis')}
           <div class="planning-row"><b>Capital de giro estimado</b><b>${money(b.capital)}</b></div>
         </div>
         <p class="planning-foot">O realizado de capital de giro e reservas é atualizado automaticamente pelas saídas no fluxo de caixa categorizadas como “Capital de giro”, “Reserva de segurança” ou “Reserva de expansão”. ${r.incompletas?'⚠ '+r.incompletas+' venda(s) com custo incompleto ficaram fora do cálculo da margem.':''} Os percentuais são definidos em Configurações.</p>
