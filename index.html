@@ -2794,7 +2794,9 @@ ${baseConfig.cuidados}
           }
           prod.itens=itens;
           produto.estoque=Math.max(0,Number(produto.estoque||0)+diff);
-          // A receita e o custo pertencem à preparação do lote; alterar unidades boas não altera insumos consumidos.
+          if(prod.custoRealDisponivel===true&&Number.isFinite(Number(prod.custoTotalReal)))
+            prod.custoUnitarioReal=Number((Number(prod.custoTotalReal)/qtd).toFixed(4));
+          // A receita e o custo total pertencem à preparação do lote; só o custo unitário muda com o rendimento real.
         }
         prod.quantidade=qtd; prod.produtoId=produtoId; prod.dataFabricacao=dataFab; prod.dataValidade=dataVal;
       } else {
@@ -3067,11 +3069,10 @@ ${baseConfig.cuidados}
       produto.estoque = (Number(produto.estoque) || 0) - qty;
 
       const etiquetasBaixadas = baixarEtiquetasDoProduto(produtoId, qty, escolhidas);
-      const custoUnitarioSnapshot = window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produtoId) : null;
       const vendaNova = {
         id: uid(),
         data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : nowISO(),
-        itens: [{ produtoId, qty, preco, custoUnitarioInsumos: custoUnitarioSnapshot }],
+        itens: [{ produtoId, qty, preco }],
         origem: 'manual',
         etiquetasBaixadas,
         baixaPendente: window.currentUserRole === 'vendedor',
@@ -3546,7 +3547,7 @@ ${baseConfig.cuidados}
       const vendaBipagem = tipo === 'venda' ? {
         id: uid(),
         data: nowISO(),
-        itens: [{ produtoId: produto.id, qty: 1, preco: precoVenda, custoUnitarioInsumos: window.custoInsumosPorUnidade ? window.custoInsumosPorUnidade(produto.id) : null }],
+        itens: [{ produtoId: produto.id, qty: 1, preco: precoVenda }],
         origem: 'bipagem',
         codigo,
         localCanal: 'Bipagem / Campo',
@@ -4656,9 +4657,8 @@ ${baseConfig.cuidados}
   }
   window.publicarEtiquetasVendedor = publicarEtiquetasVendedor;
 
-  // Completa snapshots de custo ausentes somente no painel administrativo.
-  // O catálogo do vendedor não contém receitas nem custos; o cálculo ocorre
-  // aqui com os dados completos do administrador, sem expor esses dados.
+  // Compatibilidade: não preencher custo de vendas antigas com custo teórico.
+  // Sem etiqueta e snapshot histórico do lote, o custo real permanece indisponível.
   async function preencherCustosPendentesVendas(){
     // Não converter vendas antigas em custo teórico: sem vínculo e snapshot do lote,
     // o custo real histórico é indisponível e deve permanecer assim.
