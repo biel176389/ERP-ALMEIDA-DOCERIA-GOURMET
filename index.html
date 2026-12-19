@@ -1795,6 +1795,7 @@ ${baseConfig.cuidados}
       return Number(total.toFixed(4));
     }
     window.custoRealPorEtiquetas = custoRealPorEtiquetas;
+    window.__findItemByCodeForCost = findItemByCode;
 
         function insumosConsumidosProducao(producao, produto) {
       if (Array.isArray(producao.insumosConsumidos)) return producao.insumosConsumidos;
@@ -4220,15 +4221,15 @@ ${baseConfig.cuidados}
       const filtroRelatorioModal = window.RELATORIO_MODAL ? filtroRelatorio : '';
       const nav = '<style>.caixa-filtro details{position:relative}.caixa-filtro summary{cursor:pointer;list-style:none;color:var(--wine);font-size:12px;white-space:nowrap}.caixa-filtro summary::-webkit-details-marker{display:none}.caixa-filtro summary:after{content:"⌄";margin-left:5px}.caixa-filtro details[open] .caixa-filtro-opcoes{position:absolute;right:0;top:24px;z-index:180;min-width:min(92vw,390px);max-width:calc(100vw - 32px);padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}.relatorio-modal .modal-head .caixa-filtro details{position:static}.relatorio-modal .modal-head .caixa-filtro details[open] .caixa-filtro-opcoes{left:16px;right:auto;top:calc(100% - 8px);width:min(390px,calc(100% - 32px));min-width:0;max-width:calc(100% - 32px)}.caixa-filtro .pill-tabs{display:flex;flex-wrap:wrap;gap:6px}.caixa-filtro .pill-tab{font-size:11px;padding:6px 9px}.caixa-filtro .input{font-size:12px}.relatorio-modal .table-wrap{max-width:100%;overflow-x:auto}.relatorio-modal .table{min-width:560px}.relatorio-modal .table td:last-child{white-space:nowrap}@media(max-width:600px){.caixa-filtro details[open] .caixa-filtro-opcoes{right:-4px}.relatorio-modal .modal-head .caixa-filtro details[open] .caixa-filtro-opcoes{left:12px;right:auto;top:calc(100% - 6px);width:calc(100% - 24px);max-width:calc(100% - 24px)}.relatorio-modal .modal-body{padding:14px}}</style><div class="card card-pad" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">Central de relatórios</h3><p class="hint" style="margin:5px 0 0">Selecione um relatório para abrir sua janela · '+esc(label)+'</p></div>'+filtroRelatorioNav+'</div><div class="relatorio-secoes-grid">'+tabs.map(t => '<button type="button" class="card relatorio-secao-btn" onclick="setRelatorioSecao(\''+t[0]+'\')" style="aspect-ratio:1/1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;cursor:pointer;border:1px solid var(--border);background:var(--surface);transition:border-color .15s,background .15s" onmouseover="this.style.borderColor=\'var(--primary)\'" onmouseout="this.style.borderColor=\'var(--border)\'"><span style="width:42px;height:42px;display:grid;place-items:center;color:var(--primary)">'+iconesSecao[t[0]].replace('<svg','<svg style="width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"')+'</span><b style="font-size:14px;color:var(--text)">'+t[1]+'</b><span class="hint" style="font-size:11px">'+t[2]+'</span></button>').join('')+'</div></div>';
       const mini = (nome, valor, desc) => '<div class="card stat"><div class="label">'+nome+'</div><div class="value">'+valor+'</div><div class="delta">'+desc+'</div></div>';
-      const dre = '<div class="card card-pad"><h3>Demonstração do resultado gerencial</h3><table class="table"><tbody><tr><td>Receita bruta</td><td style="text-align:right">'+fmtMoney(receita)+'</td></tr><tr><td>(−) Custo dos produtos vendidos</td><td style="text-align:right">'+fmt(cmv)+'</td></tr><tr><td><b>Lucro bruto</b></td><td style="text-align:right"><b>'+fmt(lucroBruto)+'</b></td></tr><tr><td>(−) Comissões de venda</td><td style="text-align:right">'+fmtMoney(comissoes)+'</td></tr><tr><td>(−) Despesas operacionais registradas</td><td style="text-align:right">'+fmtMoney(despOper)+'</td></tr><tr><td><b>Resultado gerencial</b></td><td style="text-align:right"><b>'+fmt(resultado)+'</b></td></tr></tbody></table><p class="hint">Compras de insumos e embalagens aparecem no caixa como aquisição de estoque. O consumo dos materiais compõe o CMV pela ficha técnica, sem duplicar a despesa.</p></div>';
+      const dre = '<div class="card card-pad"><h3>Demonstração do resultado gerencial</h3><table class="table"><tbody><tr><td>Receita bruta</td><td style="text-align:right">'+fmtMoney(receita)+'</td></tr><tr><td>(−) Custo dos produtos vendidos</td><td style="text-align:right">'+fmt(cmv)+'</td></tr><tr><td><b>Lucro bruto</b></td><td style="text-align:right"><b>'+fmt(lucroBruto)+'</b></td></tr><tr><td>(−) Comissões de venda</td><td style="text-align:right">'+fmtMoney(comissoes)+'</td></tr><tr><td>(−) Despesas operacionais registradas</td><td style="text-align:right">'+fmtMoney(despOper)+'</td></tr><tr><td><b>Resultado gerencial</b></td><td style="text-align:right"><b>'+fmt(resultado)+'</b></td></tr></tbody></table><p class="hint">Compras de insumos e embalagens aparecem no caixa como aquisição de estoque. O CMV usa o custo real histórico registrado em cada lote, sem recalcular com preços atuais.</p></div>';
       let detalhe = '';
       if (secao === 'visao') {
         detalhe = '<div class="grid grid-4">'+mini('Faturamento bruto',fmtMoney(receita),vendas.length+' vendas registradas')+mini('Unidades vendidas',String(qtd),'Volume no período')+mini('Ticket médio',fmtMoney(ticket),'Valor médio por venda')+mini('Vendas registradas',String(vendas.length),'Transações no período')+'</div><div class="card card-pad" style="margin-top:14px"><h3>Resumo do período</h3><p><b>Período analisado:</b> '+esc(label)+'</p><p><b>Produções registradas:</b> '+(DB.producoes||[]).length+'</p><p><b>Comissões calculadas:</b> '+fmtMoney(comissoes)+'</p></div>';
       } else if (secao === 'vendas') {
         const linhas = vendas.map(v => { const itens=(v.itens||[]).reduce((s,it)=>s+(Number(it.qty)||0),0); return '<tr><td>'+esc(fmtDate(vendaDia(v)))+'</td><td>'+itens+'</td><td style="text-align:right">'+fmtMoney(vendasFaturamento(v))+'</td><td style="text-align:right">'+fmt(vendaCusto(v))+'</td></tr>'; }).join('');
-        detalhe = '<div class="grid grid-4">'+mini('Faturamento',fmtMoney(receita),'Receita bruta')+mini('Quantidade de vendas',String(vendas.length),'Transações no período')+mini('Ticket médio',fmtMoney(ticket),'Receita ÷ vendas')+mini('Unidades vendidas',String(qtd),'Itens vendidos')+'</div><div class="card card-pad" style="margin-top:14px"><h3>Movimentação de vendas</h3><p class="hint">Cada linha representa uma venda registrada no ERP.</p><table class="table"><thead><tr><th>Data</th><th>Unidades</th><th style="text-align:right">Receita</th><th style="text-align:right">Custo estimado</th></tr></thead><tbody>'+(linhas||'<tr><td colspan="4">Nenhuma venda no período.</td></tr>')+'</tbody></table></div>';
+        detalhe = '<div class="grid grid-4">'+mini('Faturamento',fmtMoney(receita),'Receita bruta')+mini('Quantidade de vendas',String(vendas.length),'Transações no período')+mini('Ticket médio',fmtMoney(ticket),'Receita ÷ vendas')+mini('Unidades vendidas',String(qtd),'Itens vendidos')+'</div><div class="card card-pad" style="margin-top:14px"><h3>Movimentação de vendas</h3><p class="hint">Cada linha representa uma venda registrada no ERP.</p><table class="table"><thead><tr><th>Data</th><th>Unidades</th><th style="text-align:right">Receita</th><th style="text-align:right">Custo real</th></tr></thead><tbody>'+(linhas||'<tr><td colspan="4">Nenhuma venda no período.</td></tr>')+'</tbody></table></div>';
       } else if (secao === 'custos') {
-        detalhe = '<div class="relatorio-custos-view"><div class="grid grid-4">'+mini('CMV',fmt(cmv),'Custo dos itens vendidos')+mini('Lucro bruto',fmt(lucroBruto),'Receita menos CMV')+mini('Margem líquida',pct(margem),'Resultado / receita')+mini('Contribuição',fmt(contribuicao),'Receita menos CMV e comissões')+'</div><div class="grid grid-2" style="margin-top:14px">'+dre+'<div class="card card-pad"><h3>Ponto de equilíbrio</h3><div class="value">'+(pe===null?'—':pe+' unidades')+'</div><p class="hint">Cálculo: despesas operacionais ÷ contribuição média por unidade. A contribuição média considera faturamento menos CMV e comissões, dividido pelas unidades vendidas.</p><p><b>Despesas usadas no cálculo:</b> '+fmtMoney(despOper)+'</p><p><b>Contribuição média por unidade:</b> '+fmt(contribuicaoUn || null)+'</p><p class="hint">É uma estimativa gerencial. O ERP ainda não classifica formalmente despesas fixas e variáveis.</p></div></div></div>';
+        detalhe = '<div class="relatorio-custos-view"><div class="grid grid-4">'+mini('CMV',fmt(cmv),'Custo real dos lotes vendidos')+mini('Lucro bruto',fmt(lucroBruto),'Receita menos CMV')+mini('Margem líquida',pct(margem),'Resultado / receita')+mini('Contribuição',fmt(contribuicao),'Receita menos CMV e comissões')+'</div><div class="grid grid-2" style="margin-top:14px">'+dre+'<div class="card card-pad"><h3>Ponto de equilíbrio</h3><div class="value">'+(pe===null?'—':pe+' unidades')+'</div><p class="hint">Cálculo: despesas operacionais ÷ contribuição média por unidade. A contribuição média considera faturamento menos CMV e comissões, dividido pelas unidades vendidas.</p><p><b>Despesas usadas no cálculo:</b> '+fmtMoney(despOper)+'</p><p><b>Contribuição média por unidade:</b> '+fmt(contribuicaoUn || null)+'</p><p class="hint">É uma estimativa gerencial. O ERP ainda não classifica formalmente despesas fixas e variáveis.</p></div></div></div>';
       } else if (secao === 'planejamento') {
         detalhe = window.viewPlanejamentoFinanceiro ? window.viewPlanejamentoFinanceiro() : '';
       } else if (secao === 'caixa') {
@@ -4442,27 +4443,25 @@ ${baseConfig.cuidados}
   window.vendasFaturamento = window.vendasFaturamento || saleTotal;
   window.saleCommission = saleCommission;
   window.saleCommissionRate = saleCommissionRate;
-  // Custo estimado dos insumos de uma venda (ficha técnica ÷ rendimento × quantidade)
+  // CMV real: cada unidade vendida herda o custo histórico do lote identificado pela etiqueta.
   function saleCost(v){
     let total=0;
     for(const it of (v.itens||[])){
       const qty=Number(it.qty);
-      if(!Number.isFinite(qty)||qty<0) return null;
-      let unit=null;
-      if(Object.prototype.hasOwnProperty.call(it,'custoUnitarioInsumos')){
-        unit=it.custoUnitarioInsumos===null ? null : Number(it.custoUnitarioInsumos);
-        if(!Number.isFinite(unit)||unit<0) return null;
-      } else {
-        // Vendas legadas sem snapshot: usa custo atual como estimativa, se a ficha estiver completa.
-        const p=findProduto(it.produtoId);
-        unit=p?custoUnitarioProduto(p):null;
-        if(!Number.isFinite(unit)||unit<0) return null;
-      }
-      total+=unit*qty;
+      if(!Number.isInteger(qty)||qty<0) return null;
+      const codes=(v.origem==='bipagem'&&v.codigo)?[v.codigo]:(Array.isArray(v.etiquetasBaixadas)?v.etiquetasBaixadas:[]);
+      const codigosItem=codes.filter(c=>{
+        const a=window.__findItemByCodeForCost?window.__findItemByCodeForCost(c):null;
+        return !!(a&&a.item&&a.producao&&a.producao.produtoId===it.produtoId);
+      });
+      if(codigosItem.length!==qty) return null;
+      const custo=window.custoRealPorEtiquetas?window.custoRealPorEtiquetas(codigosItem):null;
+      if(!Number.isFinite(custo)||custo<0) return null;
+      total+=custo;
     }
-    return total;
+    return Number(total.toFixed(4));
   }
-  window.saleCost = saleCost;
+    window.saleCost = saleCost;
   // Reserva de pró-labore por venda: somente sobre margem conhecida e dinheiro já recebido.
   window.calcularProlaboreVenda = function(v){
     if(!v || (window.vendaAguardandoAcerto && window.vendaAguardandoAcerto(v))) return 0;
@@ -4660,33 +4659,11 @@ ${baseConfig.cuidados}
   // O catálogo do vendedor não contém receitas nem custos; o cálculo ocorre
   // aqui com os dados completos do administrador, sem expor esses dados.
   async function preencherCustosPendentesVendas(){
-    if(!isAdmin() || !Array.isArray(DB.vendas) || !window.custoInsumosPorUnidade) return 0;
-    const vendasAtualizadas=[];
-    for(const venda of DB.vendas){
-      if(!venda || !Array.isArray(venda.itens) || !venda.itens.length) continue;
-      let alterou=false;
-      const itens=venda.itens.map(item=>{
-        if(!item || (item.custoUnitarioInsumos!==null &&
-          item.custoUnitarioInsumos!==undefined && item.custoUnitarioInsumos!=='')) return item;
-        if(item.produtoId===null || item.produtoId===undefined) return item;
-        const custo=window.custoInsumosPorUnidade(item.produtoId);
-        if(!Number.isFinite(custo) || custo<0) return item;
-        alterou=true;
-        return {...item,custoUnitarioInsumos:custo};
-      });
-      if(alterou){
-        venda.itens=itens;
-        vendasAtualizadas.push(venda);
-      }
-    }
-    if(vendasAtualizadas.length){
-      await Promise.all(vendasAtualizadas.map(v=>salvarVendaFirestore(v)));
-      console.info('Snapshots de custo preenchidos:',vendasAtualizadas.length,'venda(s).');
-    }
-    return vendasAtualizadas.length;
+    // Não converter vendas antigas em custo teórico: sem vínculo e snapshot do lote,
+    // o custo real histórico é indisponível e deve permanecer assim.
+    return 0;
   }
-
-  const loadAllOriginal = window.loadAll;
+    const loadAllOriginal = window.loadAll;
   window.loadAll = async function(){
     if (loadAllOriginal) await loadAllOriginal();
     DB.vendas = await carregarVendasRBAC();
@@ -5088,20 +5065,21 @@ ${baseConfig.cuidados}
       toast(alvo.length+' venda(s) transferida(s) para '+(dest.email||dest.uid)+'.','ok'); render();
     }catch(e){toast('Erro ao transferir vendas: '+e.message,'err');}
   };
-  // Custo unitário (insumos) de cada produto em estoque, pela ficha técnica
+  // Custo médio real das unidades disponíveis, ponderado pelo custo histórico de cada lote.
   function custoUnitarioProduto(p){
-    if(!p || !Array.isArray(p.receita) || !p.receita.length) return null;
-    const rend=Number(p.rendimento);
-    if(!Number.isFinite(rend)||rend<=0) return null;
-    let ficha=0;
-    for(const r of p.receita){
-      const ins=findInsumo(r.insumoId), qtd=Number(r.qtd);
-      if(!ins||!Number.isFinite(qtd)||qtd<0||!Number.isFinite(Number(ins.custo))||Number(ins.custo)<0) return null;
-      ficha+=Number(ins.custo)*qtd;
+    if(!p) return null;
+    const lotes=(DB.producoes||[]).filter(l=>l.produtoId===p.id);
+    let qtd=0,total=0;
+    for(const lote of lotes){
+      const disponiveis=(lote.itens||[]).filter(it=>!it.status||it.status==='disponivel').length;
+      if(!disponiveis) continue;
+      if(lote.custoRealDisponivel!==true||!Number.isFinite(Number(lote.custoUnitarioReal))) return null;
+      qtd+=disponiveis; total+=disponiveis*Number(lote.custoUnitarioReal);
     }
-    return ficha/rend;
+    if(qtd!==Number(p.estoque||0)||qtd===0) return qtd===0&&Number(p.estoque||0)===0?0:null;
+    return Number((total/qtd).toFixed(4));
   }
-  function cardCustoUnitarioEstoque(){
+    function cardCustoUnitarioEstoque(){
     const prods=(DB.produtos||[]).filter(p=>(Number(p.estoque)||0)>0).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
     let totalEstoque=0;
     const linhas=prods.map(p=>{
@@ -5110,7 +5088,7 @@ ${baseConfig.cuidados}
       const margem=cu!==null?preco-cu:null;
       return `<tr><td>${esc(p.nome)}</td><td>${q}</td><td>${cu!==null?fmtMoney(cu):'<span class="hint">sem ficha técnica</span>'}</td><td>${fmtMoney(preco)}</td><td>${margem!==null?fmtMoney(margem):'—'}</td><td>${cu!==null?fmtMoney(cu*q):'—'}</td></tr>`;
     }).join('');
-    return `<div class="card card-pad" style="margin-bottom:20px"><div class="section-title" style="margin-top:0"><h2>Custo unitário por produto em estoque</h2><span class="hint">Custo de insumos pela ficha técnica · estoque atual: ${fmtMoney(totalEstoque)}</span></div>
+    return `<div class="card card-pad" style="margin-bottom:20px"><div class="section-title" style="margin-top:0"><h2>Custo real unitário por produto em estoque</h2><span class="hint">Custo real dos lotes disponíveis · estoque atual: ${fmtMoney(totalEstoque)}</span></div>
       <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Em estoque</th><th>Custo unitário</th><th>Preço de venda</th><th>Margem por un.</th><th>Custo do estoque</th></tr></thead><tbody>${linhas||'<tr><td colspan="6" class="empty">Nenhum produto com estoque no momento.</td></tr>'}</tbody></table></div></div>`;
   }
   // Demonstrativo do período (somente admin): faturamento, custo, comissões e pró-labore
@@ -5129,17 +5107,17 @@ ${baseConfig.cuidados}
     const cor=saldo===null?'':saldo>=0?'#2f7d4f':'#b3392f';
     const rotulo=saldo===null?'Indisponível':saldo>=0?'Saldo parcial positivo':'Saldo parcial negativo';
     const nota=!custoCompleto?'Há venda(s) sem ficha técnica/custo completo; resultado parcial não calculado.':todos?`Resultado parcial ${fmtMoney(apurado)} − retiradas no caixa ${fmtMoney(retiradas)}`:'Escolha "Todos os vendedores" para abater as retiradas do caixa';
-    return `<div class="section-title" style="margin-top:0"><h2>Demonstrativo do período</h2><span class="hint">Faturamento − insumos − comissões. Não inclui todas as despesas do negócio.</span></div>
+    return `<div class="section-title" style="margin-top:0"><h2>Demonstrativo do período</h2><span class="hint">Faturamento − custo real dos lotes − comissões. Não inclui todas as despesas do negócio.</span></div>
       <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:20px">
         <div class="card stat"><div class="label">Faturamento</div><div class="value">${fmtMoney(fat)}</div><div class="delta">${lista.length} venda(s) no período</div></div>
-        <div class="card stat"><div class="label">Custo conhecido dos produtos</div><div class="value">${custoCompleto?fmtMoney(custo):'—'}</div><div class="delta">${custoCompleto?'Insumos pela ficha técnica':'Há venda(s) com custo não identificado'}</div></div>
+        <div class="card stat"><div class="label">Custo real conhecido dos produtos</div><div class="value">${custoCompleto?fmtMoney(custo):'—'}</div><div class="delta">${custoCompleto?'Custo real dos lotes vendidos':'Há venda(s) com custo não identificado'}</div></div>
         <div class="card stat"><div class="label">Comissões</div><div class="value">${fmtMoney(com)}</div><div class="delta">Conforme taxa registrada/perfil</div></div>
         <div class="card stat"><div class="label">Resultado parcial</div><div class="value">${apurado===null?'—':fmtMoney(apurado)}</div><div class="delta">Antes das demais despesas e impostos</div></div>
         <div class="card stat"${cor?` style="border:1.5px solid ${cor}"`:''}><div class="label">${rotulo}</div><div class="value"${cor?` style="color:${cor}"`:''}>${saldo===null?'—':fmtMoney(Math.abs(saldo))}</div><div class="delta">${nota}</div></div>
       </div>${cardCustoUnitarioEstoque()}`;
   }
   // ---------- Lucro estimado x real (acumulado mês a mês), retirada e capital de giro ----------
-  // Estimado: vendas − custo dos insumos (ficha técnica) − comissões, mesmo que o dinheiro ainda não tenha chegado.
+  // Estimado: vendas − custo real dos lotes vendidos − comissões, mesmo que o dinheiro ainda não tenha chegado.
   // Real: o que entrou de fato no caixa − o que saiu de fato (insumos, embalagens, contas, comissões pagas...),
   //       sem contar aportes/empréstimos (não são lucro) nem as próprias retiradas.
   const RE_RETIRADA=/pr[óo]-?labore|retirada/i;
