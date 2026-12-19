@@ -1734,42 +1734,69 @@ ${baseConfig.cuidados}
       return '';
     }
     function validarDisponibilidadeInsumos(produto, qty) {
-      if (!produto || !Number.isFinite(Number(qty)) || Number(qty) < 0) return 'Produto ou quantidade inválida.';
-      const rendimento = Number(produto.rendimento);
-      if (!Number.isInteger(rendimento) || rendimento <= 0) return 'Informe um rendimento inteiro válido na ficha técnica do produto.';
+      if (!produto) return 'Produto inválido.';
+      if (!Number.isInteger(Number(produto.rendimento)) || Number(produto.rendimento) <= 0) return 'Informe um rendimento inteiro válido na ficha técnica do produto.';
       if (!Array.isArray(produto.receita) || !produto.receita.length) return 'Cadastre pelo menos um insumo na ficha técnica de ' + (produto.nome || 'este produto') + ' antes de registrar a produção.';
       for (const r of produto.receita) {
         const ins = findInsumo(r.insumoId), qtd = Number(r.qtd);
         if (!ins) return 'Há um insumo ausente na ficha técnica de ' + produto.nome + '.';
-        if (!Number.isFinite(qtd) || qtd < 0) return 'Há uma quantidade inválida na ficha técnica de ' + produto.nome + '.';
-        const necessario = arredondarQuantidadeInsumo(qtd * (Number(qty) / rendimento));
-        if (insumoUsaQuantidadeInteira(ins) && !Number.isInteger(necessario))
-          return 'A produção consumiria ' + necessario.toLocaleString('pt-BR', {maximumFractionDigits:4}) + ' ' + ins.unidade + ' de "' + ins.nome + '". Unidade inteira não aceita fração: altere a ficha técnica para g, kg, ml, l ou cm², ou produza uma quantidade compatível com o rendimento.';
+        if (!Number.isFinite(qtd) || qtd <= 0) return 'Há uma quantidade inválida na ficha técnica de ' + produto.nome + '.';
+        if (insumoUsaQuantidadeInteira(ins) && !Number.isInteger(qtd))
+          return 'O insumo "' + ins.nome + '" exige quantidade inteira na ficha técnica.';
         const disponivel = Number(ins.estoque) || 0;
-        if (necessario > disponivel + 0.0000001)
-          return 'Estoque insuficiente de ' + ins.nome + ': precisa de ' + necessario.toLocaleString('pt-BR', {maximumFractionDigits:4}) + ' ' + ins.unidade + ', disponível ' + disponivel.toLocaleString('pt-BR', {maximumFractionDigits:4}) + ' ' + ins.unidade + '.';
+        if (qtd > disponivel + 0.0000001)
+          return 'Estoque insuficiente de ' + ins.nome + ': precisa de ' + qtd.toLocaleString('pt-BR') + ' ' + ins.unidade + ', disponível ' + disponivel.toLocaleString('pt-BR') + ' ' + ins.unidade + '. A produção consome uma receita completa.';
       }
       return '';
     }
-    window.validarDisponibilidadeInsumos = validarDisponibilidadeInsumos;
+
+        window.validarDisponibilidadeInsumos = validarDisponibilidadeInsumos;
     function deduzInsumos(produto, qty) {
       const erro = validarDisponibilidadeInsumos(produto, qty);
       if (erro) { toast(erro, 'err'); return null; }
-      const rendimento = Number(produto.rendimento), movimentos = [];
+      const movimentos = [];
       for (const r of (produto.receita || [])) {
         const ins = findInsumo(r.insumoId);
         if (!ins) { toast('Insumo não encontrado. Nenhuma baixa foi realizada.', 'err'); return null; }
-        movimentos.push({ insumo: ins, deducted: arredondarQuantidadeInsumo(Number(r.qtd) * (Number(qty) / rendimento)) });
+        movimentos.push({ insumo: ins, deducted: arredondarQuantidadeInsumo(Number(r.qtd)) });
       }
       movimentos.forEach(m => { m.insumo.estoque = arredondarQuantidadeInsumo(Number(m.insumo.estoque || 0) - m.deducted); });
       return movimentos;
     }
     function usoInsumosProducao(produto, quantidade) {
-      const rendimento = Number(produto && produto.rendimento);
-      if (!produto || !Number.isFinite(rendimento) || rendimento <= 0) return [];
-      return (produto.receita || []).map(r => ({ insumoId: r.insumoId, qtd: arredondarQuantidadeInsumo(Number(r.qtd) * (Number(quantidade) / rendimento)) })).filter(r => Number.isFinite(r.qtd) && r.qtd > 0);
+      if (!produto) return [];
+      return (produto.receita || []).map(r => ({ insumoId: r.insumoId, qtd: arredondarQuantidadeInsumo(Number(r.qtd)) })).filter(r => Number.isFinite(r.qtd) && r.qtd > 0);
     }
-    function insumosConsumidosProducao(producao, produto) {
+    function snapshotCustoProducao(produto, uso) {
+      let total = 0;
+      const itens = [];
+      for (const item of (uso || [])) {
+        const ins = findInsumo(item.insumoId), qtd = Number(item.qtd);
+        const custoUnitario = ins ? Number(ins.custo) : NaN;
+        if (!ins || !Number.isFinite(qtd) || qtd < 0 || !Number.isFinite(custoUnitario) || custoUnitario < 0) return { disponivel:false, itens:[], total:null, unitario:null };
+        const subtotal = qtd * custoUnitario;
+        total += subtotal;
+        itens.push({ insumoId:item.insumoId, nome:ins.nome || '', unidade:ins.unidade || '', quantidade:qtd, custoUnitario, custoTotal:subtotal });
+      }
+      const rendimentoReal = Number(produto && produto.__quantidadeProduzida);
+      return { disponivel:true, itens, total:Number(total.toFixed(4)), unitario:null };
+    }
+    function custoRealPorEtiquetas(codigos) {
+      const cods = Array.isArray(codigos) ? codigos : [];
+      if (!cods.length) return null;
+      let total = 0;
+      for (const codigo of cods) {
+        const achado = findItemByCode(codigo);
+        const lote = achado && achado.producao;
+        const unit = lote && lote.custoUnitarioReal;
+        if (!lote || lote.custoRealDisponivel !== true || !Number.isFinite(Number(unit)) || Number(unit) < 0) return null;
+        total += Number(unit);
+      }
+      return Number(total.toFixed(4));
+    }
+    window.custoRealPorEtiquetas = custoRealPorEtiquetas;
+
+        function insumosConsumidosProducao(producao, produto) {
       if (Array.isArray(producao.insumosConsumidos)) return producao.insumosConsumidos;
       // Lotes antigos não guardam a receita da época; usa a ficha técnica atual como estimativa.
       return usoInsumosProducao(produto, Number(producao.quantidade) || 0);
@@ -2477,7 +2504,7 @@ ${baseConfig.cuidados}
               <label for="recipeYield">Rendimento da receita (unidades por lote)</label>
               <input type="number" min="1" step="1" id="recipeYield" class="input" value="${esc(rendimentoAtual)}">
             </div>
-            <p class="hint" style="margin:6px 0 12px">Informe a quantidade total de cada insumo usada para produzir o rendimento acima. A baixa proporcional é calculada quando a produção for registrada.</p>
+            <p class="hint" style="margin:6px 0 12px">Informe a quantidade total de insumos consumida em uma receita completa. Cada lote baixa todos esses insumos; o rendimento real informado na produção define o custo por unidade.</p>
             <div id="recipeContainer"></div>
             <button type="button" class="btn btn-secondary" onclick="addRecipeRow()" style="margin-top:8px">+ Adicionar insumo</button>
           </div>
@@ -2725,142 +2752,91 @@ ${baseConfig.cuidados}
       const dataFab = document.getElementById('prodDataFab').value || todayISO();
       const produto = findProduto(produtoId);
       if (!produto || !Number.isInteger(qtd) || qtd <= 0) return toast('Insira uma quantidade inteira maior que zero.', 'err');
-
       const dataVal = document.getElementById('prodDataVal').value || addDays(dataFab, produto.validadeDias);
-      const producaoExistente = id ? DB.producoes.find(p => p.id === id) : null;
-      let qtdNovaParaValidar = qtd;
-      if (producaoExistente && producaoExistente.produtoId === produtoId) {
-        qtdNovaParaValidar = Math.max(0, qtd - (Number(producaoExistente.quantidade) || 0));
-      }
-      if (qtdNovaParaValidar > 0 && window.validarDisponibilidadeInsumos) {
-        const erroInsumos = window.validarDisponibilidadeInsumos(produto, qtdNovaParaValidar);
-        if (erroInsumos) return toast(erroInsumos, 'err');
-      }
+      const prod = id ? DB.producoes.find(p => p.id === id) : null;
 
-      if (id) {
-        const prod = DB.producoes.find(p => p.id === id);
-        if (prod) {
-          const produtoAnt = findProduto(prod.produtoId);
-          const itens = prod.itens || [];
-          const disponiveis = itens.filter(bipItemDisponivel);
-          const usados = itens.length - disponiveis.length;
-
-          if (prod.produtoId !== produtoId) {
-            if (usados > 0) return toast('Não é possível trocar o produto: ' + usados + ' etiqueta(s) deste lote já foram baixadas (vendidas, doadas ou perdidas).', 'err');
-            if (!confirm('Trocar o produto gera novos códigos de etiqueta para este lote. As etiquetas já impressas deixam de valer e precisam ser reimpressas. Continuar?')) return;
-            const baixaNova = deduzInsumos(produto, qtd);
-            if (!baixaNova) return;
-            if (produtoAnt) {
-              ajustarEstoquePorUsoInsumos(insumosConsumidosProducao(prod, produtoAnt), 1);
-              produtoAnt.estoque = Math.max(0, produtoAnt.estoque - prod.quantidade);
-            }
-            produto.estoque += qtd;
-            prod.insumosConsumidos = usoInsumosProducao(produto, qtd);
-            prod.itens = Array.from({ length: qtd }, (_, i) => ({ codigo: `${produto.sku}-${prod.lote}-${i + 1}`, status: 'disponivel' }));
-          } else {
-            const quantidadeAnterior = Number(prod.quantidade) || 0;
-            const usoAnterior = insumosConsumidosProducao(prod, produto);
-            const diff = qtd - prod.quantidade;
-            if (diff < 0 && disponiveis.length < -diff) {
-              return toast('Este lote só tem ' + disponiveis.length + ' etiqueta(s) disponível(is); não dá para reduzir para ' + qtd + '.', 'err');
-            }
-            if (diff > 0) {
-              const baixaAdicional = deduzInsumos(produto, diff);
-              if (!baixaAdicional) return;
-              const max = itens.reduce((m, it) => Math.max(m, parseInt(String(it.codigo).split('-').pop(), 10) || 0), 0);
-              for (let i = 1; i <= diff; i++) itens.push({ codigo: `${produto.sku}-${prod.lote}-${max + i}`, status: 'disponivel' });
-            } else if (diff < 0) {
-              let resta = -diff;
-              for (let i = itens.length - 1; i >= 0 && resta > 0; i--) {
-                if (bipItemDisponivel(itens[i])) { itens.splice(i, 1); resta--; }
-              }
-            }
-            prod.itens = itens;
-            if (diff !== 0) {
-              produto.estoque = Math.max(0, produto.estoque + diff);
-              if (diff > 0) {
-                prod.insumosConsumidos = [...usoAnterior, ...usoInsumosProducao(produto, diff)];
-              } else {
-                const proporcaoRestante = quantidadeAnterior > 0 ? qtd / quantidadeAnterior : 0;
-                ajustarEstoquePorUsoInsumos(usoAnterior, proporcaoRestante - 1);
-                prod.insumosConsumidos = usoAnterior.map(item => ({ ...item, qtd: item.qtd * proporcaoRestante }));
-              }
-            }
+      if (prod) {
+        const produtoAnt = findProduto(prod.produtoId);
+        const itens = Array.isArray(prod.itens) ? prod.itens : [];
+        const disponiveis = itens.filter(bipItemDisponivel);
+        const usados = itens.length - disponiveis.length;
+        if (prod.produtoId !== produtoId) {
+          if (usados > 0) return toast('Não é possível trocar o produto: há etiquetas deste lote já baixadas.', 'err');
+          const erro = validarDisponibilidadeInsumos(produto, qtd);
+          if (erro) return toast(erro, 'err');
+          if (!confirm('Trocar o produto consome uma receita completa do novo produto e estorna a receita registrada do lote anterior. Continuar?')) return;
+          const baixaNova = deduzInsumos(produto, qtd);
+          if (!baixaNova) return;
+          if (produtoAnt) {
+            ajustarEstoquePorUsoInsumos(insumosConsumidosProducao(prod, produtoAnt), 1);
+            produtoAnt.estoque = Math.max(0, Number(produtoAnt.estoque || 0) - Number(prod.quantidade || 0));
           }
-          prod.quantidade = qtd;
-          prod.produtoId = produtoId;
-          prod.dataFabricacao = dataFab;
-          prod.dataValidade = dataVal;
+          const usoNovo = usoInsumosProducao(produto, qtd);
+          const snap = snapshotCustoProducao(produto, usoNovo);
+          prod.insumosConsumidos = usoNovo;
+          prod.custoInsumosSnapshot = snap.itens;
+          prod.custoRealDisponivel = snap.disponivel;
+          prod.custoTotalReal = snap.total;
+          prod.custoUnitarioReal = snap.disponivel ? Number((snap.total / qtd).toFixed(4)) : null;
+          produto.estoque = Number(produto.estoque || 0) + qtd;
+          prod.itens = Array.from({length:qtd},(_,i)=>({codigo:`${produto.sku}-${prod.lote}-${i+1}`,status:'disponivel'}));
+        } else {
+          const diff = qtd - (Number(prod.quantidade) || 0);
+          if (diff < 0 && disponiveis.length < -diff) return toast('Este lote só tem ' + disponiveis.length + ' etiqueta(s) disponível(is); não dá para reduzir para ' + qtd + '.', 'err');
+          if (diff > 0) {
+            const max = itens.reduce((m,it)=>Math.max(m,parseInt(String(it.codigo).split('-').pop(),10)||0),0);
+            for(let i=1;i<=diff;i++) itens.push({codigo:`${produto.sku}-${prod.lote}-${max+i}`,status:'disponivel'});
+          } else if(diff < 0) {
+            let resta=-diff;
+            for(let i=itens.length-1;i>=0&&resta>0;i--) if(bipItemDisponivel(itens[i])){itens.splice(i,1);resta--;}
+          }
+          prod.itens=itens;
+          produto.estoque=Math.max(0,Number(produto.estoque||0)+diff);
+          // A receita e o custo pertencem à preparação do lote; alterar unidades boas não altera insumos consumidos.
         }
+        prod.quantidade=qtd; prod.produtoId=produtoId; prod.dataFabricacao=dataFab; prod.dataValidade=dataVal;
       } else {
-        const botaoConfirmar = document.querySelector('#modalRoot .modal-foot .btn-primary');
-        if (botaoConfirmar) { botaoConfirmar.disabled = true; botaoConfirmar.textContent = 'Gerando lote...'; }
+        const erro = validarDisponibilidadeInsumos(produto, qtd);
+        if (erro) return toast(erro, 'err');
+        const botaoConfirmar=document.querySelector('#modalRoot .modal-foot .btn-primary');
+        if(botaoConfirmar){botaoConfirmar.disabled=true;botaoConfirmar.textContent='Gerando lote...';}
         let loteGerado;
-        try {
-          loteGerado = await gerarProximoLote(dataFab);
-        } catch (erro) {
-          console.error('Falha ao gerar número do lote:', erro);
-          if (botaoConfirmar) { botaoConfirmar.disabled = false; botaoConfirmar.textContent = 'Confirmar Produção'; }
-          return toast('Não foi possível gerar o lote. Verifique sua conexão e tente novamente.', 'err');
-        }
-        const lote = loteGerado.lote;
-        const itens = [];
-        for (let i = 1; i <= qtd; i++) {
-          itens.push({
-            codigo: `${produto.sku}-${lote}-${i}`,
-            status: 'disponivel'
-          });
-        }
-
-        const baixa = deduzInsumos(produto, qtd);
-        if (!baixa) return;
-
-        produto.estoque += qtd;
-
+        try { loteGerado=await gerarProximoLote(dataFab); }
+        catch(erro){console.error('Falha ao gerar número do lote:',erro);if(botaoConfirmar){botaoConfirmar.disabled=false;botaoConfirmar.textContent='Confirmar Produção';}return toast('Não foi possível gerar o lote. Verifique sua conexão e tente novamente.','err');}
+        const baixa=deduzInsumos(produto,qtd);
+        if(!baixa) return;
+        const uso=usoInsumosProducao(produto,qtd);
+        const snap=snapshotCustoProducao(produto,uso);
+        produto.estoque=Number(produto.estoque||0)+qtd;
         DB.producoes.push({
-          id: uid(),
-          lote,
-          sequenciaReceita: loteGerado.sequencia,
-          produtoId,
-          quantidade: qtd,
-          insumosConsumidos: usoInsumosProducao(produto, qtd),
-          dataFabricacao: dataFab,
-          dataValidade: dataVal,
-          itens
+          id:uid(), lote:loteGerado.lote, sequenciaReceita:loteGerado.sequencia,
+          produtoId, quantidade:qtd, insumosConsumidos:uso,
+          custoInsumosSnapshot:snap.itens, custoRealDisponivel:snap.disponivel,
+          custoTotalReal:snap.total, custoUnitarioReal:snap.disponivel?Number((snap.total/qtd).toFixed(4)):null,
+          dataFabricacao:dataFab, dataValidade:dataVal,
+          itens:Array.from({length:qtd},(_,i)=>({codigo:`${produto.sku}-${loteGerado.lote}-${i+1}`,status:'disponivel'}))
         });
       }
-
-      persist('produtos', 'producoes', 'insumos');
-      fecharModalDirect();
-      render();
-      toast(id ? 'Produção atualizada com sucesso!' : 'Lote ' + (DB.producoes[DB.producoes.length - 1]?.lote || '') + ' produzido com sucesso!', 'ok');
+      persist('produtos','producoes','insumos');
+      fecharModalDirect(); render();
+      toast(id?'Produção atualizada com sucesso!':'Lote '+(DB.producoes[DB.producoes.length-1]?.lote||'')+' produzido com sucesso!','ok');
     }
 
-    function deletarProducao(id) {
-      const prod = DB.producoes.find(p => p.id === id);
-      if (!prod) return;
-      const disp = Array.isArray(prod.itens) ? prod.itens.filter(bipItemDisponivel).length : prod.quantidade;
-      const usados = Array.isArray(prod.itens) ? prod.itens.length - disp : 0;
-      const msg = 'Deseja excluir este registro de produção?\n\n' + disp + ' unidade(s) ainda disponíveis serão retiradas do estoque.' +
-        (usados > 0 ? '\n' + usados + ' já baixada(s) (vendas, doações ou perdas) não serão descontadas de novo.' : '');
-      if (!confirm(msg)) return;
-      const produto = findProduto(prod.produtoId);
-      const quantidadeProduzida = Number(prod.quantidade) || 0;
-      if (disp > 0 && quantidadeProduzida > 0) {
-        const uso = insumosConsumidosProducao(prod, produto).map(item => ({
-          ...item,
-          qtd: item.qtd * (disp / quantidadeProduzida)
-        }));
-        ajustarEstoquePorUsoInsumos(uso, 1);
-      }
-      if (produto) produto.estoque = Math.max(0, produto.estoque - disp);
-      DB.producoes = DB.producoes.filter(p => p.id !== id);
-      persist('produtos', 'producoes', 'insumos');
-      render();
-      toast('Registro de produção removido!', 'ok');
+        function deletarProducao(id) {
+      const prod=DB.producoes.find(p=>p.id===id);
+      if(!prod) return;
+      const disp=Array.isArray(prod.itens)?prod.itens.filter(bipItemDisponivel).length:Number(prod.quantidade)||0;
+      const total=Array.isArray(prod.itens)?prod.itens.length:Number(prod.quantidade)||0;
+      if(disp!==total) return toast('Este lote possui etiquetas já vendidas, doadas ou perdidas e não pode ser excluído. Preserve o histórico de consumo e custo.','err');
+      if(!confirm('Excluir este lote? As unidades disponíveis e a receita completa consumida serão estornadas.')) return;
+      const produto=findProduto(prod.produtoId);
+      if(produto) produto.estoque=Math.max(0,Number(produto.estoque||0)-disp);
+      ajustarEstoquePorUsoInsumos(insumosConsumidosProducao(prod,produto),1);
+      DB.producoes=DB.producoes.filter(p=>p.id!==id);
+      persist('produtos','producoes','insumos'); render(); toast('Registro de produção removido!','ok');
     }
 
-    function viewVendas() {
+        function viewVendas() {
       const lista = (DB.vendas || []).slice().sort((a, b) => (a.data < b.data ? 1 : (a.data > b.data ? -1 : 0)));
       const rows = lista.map(v => {
         const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
