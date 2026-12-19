@@ -1799,8 +1799,8 @@ ${baseConfig.cuidados}
 
         function insumosConsumidosProducao(producao, produto) {
       if (Array.isArray(producao.insumosConsumidos)) return producao.insumosConsumidos;
-      // Lotes antigos não guardam a receita da época; usa a ficha técnica atual como estimativa.
-      return usoInsumosProducao(produto, Number(producao.quantidade) || 0);
+      // Sem snapshot de consumo, não presumir a receita atual como histórico do lote.
+      return [];
     }
     function ajustarEstoquePorUsoInsumos(uso, fator) {
       (uso || []).forEach(item => {
@@ -2693,8 +2693,9 @@ ${baseConfig.cuidados}
                 </select>
               </div>
               <div class="field">
-                <label>Quantidade Produzida</label>
+                <label>Quantidade efetivamente produzida (unidades boas)</label>
                 <input type="number" min="1" step="1" id="prodQtd" class="input" value="${prod.quantidade}">
+                <small class="hint">A produção consome uma receita completa da ficha técnica, mesmo que o rendimento real seja menor. O custo total do lote é dividido pelas unidades boas produzidas.</small>
               </div>
               <div class="field-row">
                 <div class="field">
@@ -5081,14 +5082,14 @@ ${baseConfig.cuidados}
   }
     function cardCustoUnitarioEstoque(){
     const prods=(DB.produtos||[]).filter(p=>(Number(p.estoque)||0)>0).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
-    let totalEstoque=0;
+    let totalEstoque=0, estoqueCompleto=true;
     const linhas=prods.map(p=>{
       const cu=custoUnitarioProduto(p); const preco=Number(p.preco)||0; const q=Number(p.estoque)||0;
-      if(cu!==null) totalEstoque+=cu*q;
+      if(cu!==null) totalEstoque+=cu*q; else estoqueCompleto=false;
       const margem=cu!==null?preco-cu:null;
-      return `<tr><td>${esc(p.nome)}</td><td>${q}</td><td>${cu!==null?fmtMoney(cu):'<span class="hint">sem ficha técnica</span>'}</td><td>${fmtMoney(preco)}</td><td>${margem!==null?fmtMoney(margem):'—'}</td><td>${cu!==null?fmtMoney(cu*q):'—'}</td></tr>`;
+      return `<tr><td>${esc(p.nome)}</td><td>${q}</td><td>${cu!==null?fmtMoney(cu):'<span class="hint">custo real indisponível</span>'}</td><td>${fmtMoney(preco)}</td><td>${margem!==null?fmtMoney(margem):'—'}</td><td>${cu!==null?fmtMoney(cu*q):'—'}</td></tr>`;
     }).join('');
-    return `<div class="card card-pad" style="margin-bottom:20px"><div class="section-title" style="margin-top:0"><h2>Custo real unitário por produto em estoque</h2><span class="hint">Custo real dos lotes disponíveis · estoque atual: ${fmtMoney(totalEstoque)}</span></div>
+    return `<div class="card card-pad" style="margin-bottom:20px"><div class="section-title" style="margin-top:0"><h2>Custo real unitário por produto em estoque</h2><span class="hint">Custo real dos lotes disponíveis · estoque atual: ${estoqueCompleto?fmtMoney(totalEstoque):'indisponível (há lotes sem custo real)'}</span></div>
       <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Em estoque</th><th>Custo unitário</th><th>Preço de venda</th><th>Margem por un.</th><th>Custo do estoque</th></tr></thead><tbody>${linhas||'<tr><td colspan="6" class="empty">Nenhum produto com estoque no momento.</td></tr>'}</tbody></table></div></div>`;
   }
   // Demonstrativo do período (somente admin): faturamento, custo, comissões e pró-labore
