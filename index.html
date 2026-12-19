@@ -1715,64 +1715,70 @@ ${baseConfig.cuidados}
       return custoInsumosPorUnidadeLocal(findProduto(produtoId));
     };
 
+    const UNIDADES_INTEIRAS_INSUMO = new Set(['un', 'folha', 'pacote']);
+    function insumoUsaQuantidadeInteira(insumo) {
+      return UNIDADES_INTEIRAS_INSUMO.has(String(insumo && insumo.unidade || 'un').toLowerCase());
+    }
+    function arredondarQuantidadeInsumo(valor) {
+      const n = Number(valor); return Number.isFinite(n) ? Number(n.toFixed(4)) : 0;
+    }
+    function validarFichaTecnicaInsumos(receita, nomeProduto = 'este produto') {
+      for (const item of (receita || [])) {
+        const qtd = Number(item.qtd);
+        if (!item.insumoId || !(qtd > 0)) continue;
+        const ins = findInsumo(item.insumoId);
+        if (!ins) return 'Há um insumo ausente na ficha técnica de ' + nomeProduto + '.';
+        if (insumoUsaQuantidadeInteira(ins) && !Number.isInteger(qtd))
+          return 'O insumo "' + ins.nome + '" usa ' + ins.unidade + ' e exige quantidade inteira. Para consumir parte de embalagem/folha, use g, kg, ml, l ou cm² e ajuste estoque e ficha técnica para a mesma medida.';
+      }
+      return '';
+    }
     function validarDisponibilidadeInsumos(produto, qty) {
       if (!produto || !Number.isFinite(Number(qty)) || Number(qty) < 0) return 'Produto ou quantidade inválida.';
       const rendimento = Number(produto.rendimento);
-      if (!Number.isFinite(rendimento) || !Number.isInteger(rendimento) || rendimento <= 0) return 'Informe um rendimento inteiro válido na ficha técnica do produto.';
-      if (!Array.isArray(produto.receita) || produto.receita.length === 0) return 'Cadastre pelo menos um insumo na ficha técnica de ' + (produto.nome || 'este produto') + ' antes de registrar a produção.';
+      if (!Number.isInteger(rendimento) || rendimento <= 0) return 'Informe um rendimento inteiro válido na ficha técnica do produto.';
+      if (!Array.isArray(produto.receita) || !produto.receita.length) return 'Cadastre pelo menos um insumo na ficha técnica de ' + (produto.nome || 'este produto') + ' antes de registrar a produção.';
       for (const r of produto.receita) {
-        const ins = findInsumo(r.insumoId);
-        const qtd = Number(r.qtd);
-        if (!ins) return 'Há um insumo ausente na ficha técnica de ' + produto.nome + '. Corrija a receita antes de produzir.';
+        const ins = findInsumo(r.insumoId), qtd = Number(r.qtd);
+        if (!ins) return 'Há um insumo ausente na ficha técnica de ' + produto.nome + '.';
         if (!Number.isFinite(qtd) || qtd < 0) return 'Há uma quantidade inválida na ficha técnica de ' + produto.nome + '.';
-        const necessario = qtd * (Number(qty) / rendimento);
+        const necessario = arredondarQuantidadeInsumo(qtd * (Number(qty) / rendimento));
+        if (insumoUsaQuantidadeInteira(ins) && !Number.isInteger(necessario))
+          return 'A produção consumiria ' + necessario.toLocaleString('pt-BR', {maximumFractionDigits:4}) + ' ' + ins.unidade + ' de "' + ins.nome + '". Unidade inteira não aceita fração: altere a ficha técnica para g, kg, ml, l ou cm², ou produza uma quantidade compatível com o rendimento.';
         const disponivel = Number(ins.estoque) || 0;
-        if (necessario > disponivel + 0.0000001) {
+        if (necessario > disponivel + 0.0000001)
           return 'Estoque insuficiente de ' + ins.nome + ': precisa de ' + necessario.toLocaleString('pt-BR', {maximumFractionDigits:4}) + ' ' + ins.unidade + ', disponível ' + disponivel.toLocaleString('pt-BR', {maximumFractionDigits:4}) + ' ' + ins.unidade + '.';
-        }
       }
       return '';
     }
     window.validarDisponibilidadeInsumos = validarDisponibilidadeInsumos;
-
     function deduzInsumos(produto, qty) {
-      const out = [];
-      if (Number(qty) > 0) {
-        const erro = validarDisponibilidadeInsumos(produto, qty);
-        if (erro) { toast(erro, 'err'); return null; }
-      }
-      const rendimento = (produto.rendimento && produto.rendimento > 0) ? produto.rendimento : 1;
-      const escala = qty / rendimento;
-      (produto.receita || []).forEach(r => {
+      const erro = validarDisponibilidadeInsumos(produto, qty);
+      if (erro) { toast(erro, 'err'); return null; }
+      const rendimento = Number(produto.rendimento), movimentos = [];
+      for (const r of (produto.receita || [])) {
         const ins = findInsumo(r.insumoId);
-        if (!ins) return;
-        const amount = Number(r.qtd) * escala;
-        ins.estoque = Math.round((Number(ins.estoque || 0) - amount) * 10000) / 10000;
-        out.push({ insumo: ins, deducted: amount });
-      });
-      return out;
+        if (!ins) { toast('Insumo não encontrado. Nenhuma baixa foi realizada.', 'err'); return null; }
+        movimentos.push({ insumo: ins, deducted: arredondarQuantidadeInsumo(Number(r.qtd) * (Number(qty) / rendimento)) });
+      }
+      movimentos.forEach(m => { m.insumo.estoque = arredondarQuantidadeInsumo(Number(m.insumo.estoque || 0) - m.deducted); });
+      return movimentos;
     }
-
     function usoInsumosProducao(produto, quantidade) {
       const rendimento = Number(produto && produto.rendimento);
       if (!produto || !Number.isFinite(rendimento) || rendimento <= 0) return [];
-      return (produto.receita || []).map(r => ({
-        insumoId: r.insumoId,
-        qtd: Number(r.qtd) * (Number(quantidade) / rendimento)
-      })).filter(r => Number.isFinite(r.qtd) && r.qtd > 0);
+      return (produto.receita || []).map(r => ({ insumoId: r.insumoId, qtd: arredondarQuantidadeInsumo(Number(r.qtd) * (Number(quantidade) / rendimento)) })).filter(r => Number.isFinite(r.qtd) && r.qtd > 0);
     }
-
     function insumosConsumidosProducao(producao, produto) {
       if (Array.isArray(producao.insumosConsumidos)) return producao.insumosConsumidos;
-      // Lotes antigos nÃ£o guardam a receita da Ã©poca; usa a ficha tÃ©cnica atual como estimativa.
+      // Lotes antigos não guardam a receita da época; usa a ficha técnica atual como estimativa.
       return usoInsumosProducao(produto, Number(producao.quantidade) || 0);
     }
-
     function ajustarEstoquePorUsoInsumos(uso, fator) {
       (uso || []).forEach(item => {
-        const insumo = findInsumo(item.insumoId);
-        if (!insumo) return;
-        insumo.estoque = Math.round((Number(insumo.estoque || 0) + Number(item.qtd || 0) * fator) * 10000) / 10000;
+        const insumo = findInsumo(item.insumoId); if (!insumo) return;
+        // Preserva frações de lotes antigos ao estornar consumo já registrado.
+        insumo.estoque = arredondarQuantidadeInsumo(Number(insumo.estoque || 0) + Number(item.qtd || 0) * fator);
       });
     }
 
@@ -2196,8 +2202,8 @@ ${baseConfig.cuidados}
         return `
           <tr class="${isLow ? 'low-stock-row' : ''} ${window.currentUserRole === 'admin' ? 'editable-row' : ''}" data-edit-kind="${window.currentUserRole === 'admin' ? 'insumo' : ''}" data-edit-id="${window.currentUserRole === 'admin' ? esc(ins.id) : ''}" tabindex="${window.currentUserRole === 'admin' ? '0' : '-1'}">
             <td><b>${esc(ins.nome)}</b></td>
-            <td><span class="mono">${ins.estoque} ${esc(ins.unidade)}</span></td>
-            <td><span class="mono">${ins.estoqueMin} ${esc(ins.unidade)}</span></td>
+            <td><span class="mono">${Number(ins.estoque).toLocaleString('pt-BR', { maximumFractionDigits: 4 })} ${esc(ins.unidade)}</span></td>
+            <td><span class="mono">${Number(ins.estoqueMin).toLocaleString('pt-BR', { maximumFractionDigits: 4 })} ${esc(ins.unidade)}</span></td>
             <td>${fmtMoney(ins.custo)}</td>
             <td>${isLow ? '<span class="badge badge-danger">Baixo</span>' : '<span class="badge badge-ok">Normal</span>'}</td>
             <td style="text-align:right;">
@@ -2249,12 +2255,16 @@ ${baseConfig.cuidados}
                 <div class="field">
                   <label>Unidade</label>
                   <select id="insUnidade" class="input">
-                    <option value="un" ${ins.unidade === 'un' ? 'selected' : ''}>Unidade (un)</option>
+                    <option value="un" ${ins.unidade === 'un' ? 'selected' : ''}>Unidade inteira (un)</option>
+                    <option value="folha" ${ins.unidade === 'folha' ? 'selected' : ''}>Folha inteira</option>
+                    <option value="pacote" ${ins.unidade === 'pacote' ? 'selected' : ''}>Pacote inteiro</option>
                     <option value="kg" ${ins.unidade === 'kg' ? 'selected' : ''}>Quilograma (kg)</option>
                     <option value="g" ${ins.unidade === 'g' ? 'selected' : ''}>Grama (g)</option>
                     <option value="l" ${ins.unidade === 'l' ? 'selected' : ''}>Litro (l)</option>
+                    <option value="ml" ${ins.unidade === 'ml' ? 'selected' : ''}>Mililitro (ml)</option>
+                    <option value="cm2" ${ins.unidade === 'cm2' ? 'selected' : ''}>Centímetro quadrado (cm²)</option>
                   </select>
-                  <p class="hint">O custo e a quantidade na ficha técnica devem usar esta mesma unidade (ex.: kg com kg, g com g).</p>
+                  <p class="hint">Itens contáveis usam unidades inteiras (un, folha, pacote). Para partes de embalagens ou folhas, use g, kg, ml, l ou cm². Estoque, custo e ficha técnica devem usar a mesma medida.</p>
                 </div>
                 <div class="field">
                   <label>Custo Unitário (R$ por unidade selecionada)</label>
@@ -2264,11 +2274,11 @@ ${baseConfig.cuidados}
               <div class="field-row">
                 <div class="field">
                   <label>Estoque Atual</label>
-                  <input type="number" step="0.001" id="insEstoque" class="input" value="${ins.estoque}">
+                  <input type="number" step="${insumoUsaQuantidadeInteira(ins) ? '1' : '0.0001'}" id="insEstoque" class="input" value="${ins.estoque}">
                 </div>
                 <div class="field">
                   <label>Estoque Mínimo</label>
-                  <input type="number" step="0.001" id="insEstoqueMin" class="input" value="${ins.estoqueMin}">
+                  <input type="number" step="${insumoUsaQuantidadeInteira(ins) ? '1' : '0.0001'}" id="insEstoqueMin" class="input" value="${ins.estoqueMin}">
                 </div>
               </div>
             </div>
@@ -2294,10 +2304,10 @@ ${baseConfig.cuidados}
       if (!Number.isFinite(custo) || custo < 0) return toast('Informe um custo unitário válido, igual ou maior que zero.', 'err');
       if (!Number.isFinite(estoque) || estoque < 0) return toast('O estoque atual não pode ser negativo.', 'err');
       if (!Number.isFinite(estoqueMin) || estoqueMin < 0) return toast('O estoque mínimo não pode ser negativo.', 'err');
-      const ins = {
-        id: id || uid(), nome, unidade: document.getElementById('insUnidade').value,
-        custo, estoque, estoqueMin
-      };
+      const unidade = document.getElementById('insUnidade').value;
+      if (UNIDADES_INTEIRAS_INSUMO.has(unidade) && (!Number.isInteger(estoque) || !Number.isInteger(estoqueMin)))
+        return toast('Este insumo usa unidade inteira. Informe estoque atual e mínimo em números inteiros. Se houver embalagem parcialmente utilizada, cadastre o conteúdo em g, kg, ml, l ou cm² e ajuste a ficha técnica.', 'err');
+      const ins = { id: id || uid(), nome, unidade, custo, estoque: arredondarQuantidadeInsumo(estoque), estoqueMin: arredondarQuantidadeInsumo(estoqueMin) };
       if (id) {
         const idx = DB.insumos.findIndex(i => i.id === id);
         if (idx !== -1) DB.insumos[idx] = ins;
@@ -2494,7 +2504,7 @@ ${baseConfig.cuidados}
             <option value="">Selecione Insumo...</option>
             ${DB.insumos.map(i => `<option value="${esc(i.id)}" ${i.id === r.insumoId ? 'selected' : ''}>${esc(i.nome)} (${esc(i.unidade)})</option>`).join('')}
           </select>
-          <input type="number" min="0" step="0.001" placeholder="Quantidade" aria-label="Quantidade do insumo" class="input" value="${esc(r.qtd ?? 0)}" onchange="window.__recipeDraft[${index}].qtd = parseFloat(this.value)||0">
+          <input type="number" min="0" step="${insumoUsaQuantidadeInteira(findInsumo(r.insumoId)) ? '1' : '0.0001'}" placeholder="Quantidade" aria-label="Quantidade do insumo" class="input" value="${esc(r.qtd ?? 0)}" onchange="window.__recipeDraft[${index}].qtd = parseFloat(this.value)||0">
           <button type="button" class="icon-btn btn-delete-icon" title="Remover ingrediente da receita" aria-label="Remover ingrediente da receita" onclick="window.__recipeDraft.splice(${index},1); renderRecipeRows();">${iconeExcluirO5()}</button>
         </div>
       `).join('');
@@ -2517,7 +2527,10 @@ ${baseConfig.cuidados}
       if (!Number.isInteger(rendimento) || rendimento < 1) {
         return toast('Informe um rendimento inteiro de pelo menos 1 unidade.', 'err');
       }
-      window.__activeRecipe = (window.__recipeDraft || []).map(r => ({ ...r }));
+      const receitaRascunho = (window.__recipeDraft || []).map(r => ({ ...r }));
+      const erroReceita = validarFichaTecnicaInsumos(receitaRascunho);
+      if (erroReceita) return toast(erroReceita, 'err');
+      window.__activeRecipe = receitaRascunho;
       document.getElementById('prdRendimento').value = String(rendimento);
       atualizarResumoReceita();
       fecharReceitaProduto();
@@ -2553,6 +2566,8 @@ ${baseConfig.cuidados}
         rendimento,
         receita: (window.__activeRecipe || []).filter(r => r.insumoId && Number(r.qtd) > 0)
       };
+      const erroFichaTecnica = validarFichaTecnicaInsumos(prod.receita, nome);
+      if (erroFichaTecnica) return toast(erroFichaTecnica, 'err');
       if (id) {
         const idx = DB.produtos.findIndex(p => p.id === id);
         if (idx !== -1) DB.produtos[idx] = prod;
@@ -2733,12 +2748,13 @@ ${baseConfig.cuidados}
           if (prod.produtoId !== produtoId) {
             if (usados > 0) return toast('Não é possível trocar o produto: ' + usados + ' etiqueta(s) deste lote já foram baixadas (vendidas, doadas ou perdidas).', 'err');
             if (!confirm('Trocar o produto gera novos códigos de etiqueta para este lote. As etiquetas já impressas deixam de valer e precisam ser reimpressas. Continuar?')) return;
+            const baixaNova = deduzInsumos(produto, qtd);
+            if (!baixaNova) return;
             if (produtoAnt) {
               ajustarEstoquePorUsoInsumos(insumosConsumidosProducao(prod, produtoAnt), 1);
               produtoAnt.estoque = Math.max(0, produtoAnt.estoque - prod.quantidade);
             }
             produto.estoque += qtd;
-            deduzInsumos(produto, qtd);
             prod.insumosConsumidos = usoInsumosProducao(produto, qtd);
             prod.itens = Array.from({ length: qtd }, (_, i) => ({ codigo: `${produto.sku}-${prod.lote}-${i + 1}`, status: 'disponivel' }));
           } else {
@@ -2749,6 +2765,8 @@ ${baseConfig.cuidados}
               return toast('Este lote só tem ' + disponiveis.length + ' etiqueta(s) disponível(is); não dá para reduzir para ' + qtd + '.', 'err');
             }
             if (diff > 0) {
+              const baixaAdicional = deduzInsumos(produto, diff);
+              if (!baixaAdicional) return;
               const max = itens.reduce((m, it) => Math.max(m, parseInt(String(it.codigo).split('-').pop(), 10) || 0), 0);
               for (let i = 1; i <= diff; i++) itens.push({ codigo: `${produto.sku}-${prod.lote}-${max + i}`, status: 'disponivel' });
             } else if (diff < 0) {
@@ -2761,7 +2779,6 @@ ${baseConfig.cuidados}
             if (diff !== 0) {
               produto.estoque = Math.max(0, produto.estoque + diff);
               if (diff > 0) {
-                deduzInsumos(produto, diff);
                 prod.insumosConsumidos = [...usoAnterior, ...usoInsumosProducao(produto, diff)];
               } else {
                 const proporcaoRestante = quantidadeAnterior > 0 ? qtd / quantidadeAnterior : 0;
@@ -2795,7 +2812,8 @@ ${baseConfig.cuidados}
           });
         }
 
-        deduzInsumos(produto, qtd);
+        const baixa = deduzInsumos(produto, qtd);
+        if (!baixa) return;
 
         produto.estoque += qtd;
 
@@ -2837,7 +2855,7 @@ ${baseConfig.cuidados}
       }
       if (produto) produto.estoque = Math.max(0, produto.estoque - disp);
       DB.producoes = DB.producoes.filter(p => p.id !== id);
-      persist('produtos', 'producoes');
+      persist('produtos', 'producoes', 'insumos');
       render();
       toast('Registro de produção removido!', 'ok');
     }
