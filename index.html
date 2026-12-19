@@ -1789,7 +1789,7 @@ ${baseConfig.cuidados}
         const achado = findItemByCode(codigo);
         const lote = achado && achado.producao;
         const unit = lote && lote.custoUnitarioReal;
-        if (!lote || lote.custoRealDisponivel !== true || !Number.isFinite(Number(unit)) || Number(unit) < 0) return null;
+        if (!lote || lote.custoRealDisponivel !== true || unit === null || unit === undefined || unit === '' || !Number.isFinite(Number(unit)) || Number(unit) < 0) return null;
         total += Number(unit);
       }
       return Number(total.toFixed(4));
@@ -5067,7 +5067,7 @@ ${baseConfig.cuidados}
     for(const lote of lotes){
       const disponiveis=(lote.itens||[]).filter(it=>!it.status||it.status==='disponivel').length;
       if(!disponiveis) continue;
-      if(lote.custoRealDisponivel!==true||!Number.isFinite(Number(lote.custoUnitarioReal))) return null;
+      if(lote.custoRealDisponivel!==true||lote.custoUnitarioReal===null||lote.custoUnitarioReal===undefined||lote.custoUnitarioReal===''||!Number.isFinite(Number(lote.custoUnitarioReal))) return null;
       qtd+=disponiveis; total+=disponiveis*Number(lote.custoUnitarioReal);
     }
     if(qtd!==Number(p.estoque||0)||qtd===0) return qtd===0&&Number(p.estoque||0)===0?0:null;
