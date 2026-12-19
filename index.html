@@ -1772,7 +1772,7 @@ ${baseConfig.cuidados}
       const itens = [];
       for (const item of (uso || [])) {
         const ins = findInsumo(item.insumoId), qtd = Number(item.qtd);
-        const custoUnitario = ins ? Number(ins.custo) : NaN;
+        const custoUnitario = ins && ins.custo !== null && ins.custo !== undefined && ins.custo !== '' ? Number(ins.custo) : NaN;
         if (!ins || !Number.isFinite(qtd) || qtd < 0 || !Number.isFinite(custoUnitario) || custoUnitario < 0) return { disponivel:false, itens:[], total:null, unitario:null };
         const subtotal = qtd * custoUnitario;
         total += subtotal;
@@ -1934,15 +1934,8 @@ ${baseConfig.cuidados}
     function vendasFaturamento(v) { return (Array.isArray(v && v.itens) ? v.itens : []).reduce((s, i) => s + (Number(i && i.preco) || 0) * (Number(i && i.qty) || 0), 0); }
 
     function vendaCusto(v) {
-      if (window.saleCost) return window.saleCost(v);
-      let total = 0;
-      for (const it of (v.itens || [])) {
-        const p = findProduto(it.produtoId);
-        const unit = custoInsumosPorUnidadeLocal(p);
-        if (unit === null) return null;
-        total += unit * (Number(it.qty) || 0);
-      }
-      return total;
+      // Sem vínculo com etiqueta/lote e custo histórico, não existe CMV real confiável.
+      return window.saleCost ? window.saleCost(v) : null;
     }
 
     function vendaDia(v) { return (v.data || '').slice(0, 10); }
@@ -2366,7 +2359,7 @@ ${baseConfig.cuidados}
         const temReceita = (p.receita || []).length > 0;
         const custoFicha = custoUnit === null ? null : custoUnit * rendimento;
         const custoFichaTxt = custoFicha !== null ? fmtMoney(custoFicha) : '—';
-        const custoUnitTxt = custoUnit !== null ? `${fmtMoney(custoUnit)}/un (rende ${rendimento})` : (temReceita ? 'ficha incompleta' : 'sem ficha técnica');
+        const custoUnitTxt = custoUnit !== null ? `${fmtMoney(custoUnit)}/un (teórico · rende ${rendimento})` : (temReceita ? 'ficha incompleta' : 'sem ficha técnica');
         return `
           <tr class="${window.currentUserRole === 'admin' && !vendedor ? 'editable-row' : ''}" data-edit-kind="${window.currentUserRole === 'admin' && !vendedor ? 'produto' : ''}" data-edit-id="${window.currentUserRole === 'admin' && !vendedor ? esc(p.id) : ''}" tabindex="${window.currentUserRole === 'admin' && !vendedor ? '0' : '-1'}">
             <td><b>${esc(p.nome)}</b><br><small class="mono">${esc(p.sku)}</small></td>
@@ -2381,7 +2374,7 @@ ${baseConfig.cuidados}
         `;
       }).join('');
 
-      const cabecalhoCustos = vendedor ? '' : '<th>Custo Ficha</th>';
+      const cabecalhoCustos = vendedor ? '' : '<th>Custo Teórico</th>';
       const cabecalhoAcoes = vendedor ? '' : '<th style="text-align:right;">Ações</th>';
       const colunas = vendedor ? 4 : 6;
       return `
