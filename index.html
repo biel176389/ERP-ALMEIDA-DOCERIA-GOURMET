@@ -337,7 +337,8 @@ console.log("Firebase e Autenticação inicializados com sucesso!");
   .login-brand-mark svg { width:34px; height:34px; display:block; }
   .login-brand-name {
     color:var(--auth-title); font-family:'Cormorant Garamond',Georgia,serif;
-    font-size:31px; line-height:1.08; font-weight:600; letter-spacing:-.35px;
+    font-size:clamp(23px,7vw,31px); line-height:1.08; font-weight:600;
+    letter-spacing:-.35px; white-space:nowrap;
   }
   .login-brand-sub {
     margin:8px 0 25px; color:var(--auth-accent); font:500 10px/1.4 'Inter',sans-serif;
@@ -1465,8 +1466,8 @@ tr.editable-row td { transition:background .16s ease; }
           <path d="m27.5 31.5 5.2 5.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
         </svg>
       </div>
-      <div class="login-brand-name">Almeida Doceria</div>
-      <div class="login-brand-sub">Gourmet · Sistema de gestão</div>
+      <div class="login-brand-name">Almeida Doceria Gourmet</div>
+      <div class="login-brand-sub">Sistema de gestão</div>
 
       <div class="login-tabs" role="tablist" aria-label="Tipo de acesso">
         <button type="button" class="login-tab active" id="tabEntrar" role="tab" aria-selected="true" onclick="alternarAbaLogin('entrar')">Entrar</button>
