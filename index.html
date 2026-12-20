@@ -3067,6 +3067,7 @@ ${baseConfig.cuidados}
         data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : nowISO(),
         itens: [{ produtoId, qty, preco }],
         origem: 'manual',
+        custoMetodo: 'real',
         etiquetasBaixadas,
         baixaPendente: window.currentUserRole === 'vendedor',
         localCanal: document.getElementById('vendaCanal')?.value?.trim() || 'Venda de campo',
@@ -3542,6 +3543,7 @@ ${baseConfig.cuidados}
         data: nowISO(),
         itens: [{ produtoId: produto.id, qty: 1, preco: precoVenda }],
         origem: 'bipagem',
+        custoMetodo: 'real',
         codigo,
         localCanal: 'Bipagem / Campo',
         vendedorUid: window.currentFirebaseUser?.uid || '',
@@ -4224,7 +4226,7 @@ ${baseConfig.cuidados}
         const linhas = vendas.map(v => { const itens=(v.itens||[]).reduce((s,it)=>s+(Number(it.qty)||0),0); return '<tr><td>'+esc(fmtDate(vendaDia(v)))+'</td><td>'+itens+'</td><td style="text-align:right">'+fmtMoney(vendasFaturamento(v))+'</td><td style="text-align:right">'+fmt(vendaCusto(v))+'</td></tr>'; }).join('');
         detalhe = '<div class="grid grid-4">'+mini('Faturamento',fmtMoney(receita),'Receita bruta')+mini('Quantidade de vendas',String(vendas.length),'Transações no período')+mini('Ticket médio',fmtMoney(ticket),'Receita ÷ vendas')+mini('Unidades vendidas',String(qtd),'Itens vendidos')+'</div><div class="card card-pad" style="margin-top:14px"><h3>Movimentação de vendas</h3><p class="hint">Cada linha representa uma venda registrada no ERP.</p><table class="table"><thead><tr><th>Data</th><th>Unidades</th><th style="text-align:right">Receita</th><th style="text-align:right">Custo real</th></tr></thead><tbody>'+(linhas||'<tr><td colspan="4">Nenhuma venda no período.</td></tr>')+'</tbody></table></div>';
       } else if (secao === 'custos') {
-        detalhe = '<div class="relatorio-custos-view"><div class="grid grid-4">'+mini('CMV',fmt(cmv),'Custo real dos lotes vendidos')+mini('Lucro bruto',fmt(lucroBruto),'Receita menos CMV')+mini('Margem líquida',pct(margem),'Resultado / receita')+mini('Contribuição',fmt(contribuicao),'Receita menos CMV e comissões')+'</div><div class="grid grid-2" style="margin-top:14px">'+dre+'<div class="card card-pad"><h3>Ponto de equilíbrio</h3><div class="value">'+(pe===null?'—':pe+' unidades')+'</div><p class="hint">Cálculo: despesas operacionais ÷ contribuição média por unidade. A contribuição média considera faturamento menos CMV e comissões, dividido pelas unidades vendidas.</p><p><b>Despesas usadas no cálculo:</b> '+fmtMoney(despOper)+'</p><p><b>Contribuição média por unidade:</b> '+fmt(contribuicaoUn || null)+'</p><p class="hint">É uma estimativa gerencial. O ERP ainda não classifica formalmente despesas fixas e variáveis.</p></div></div></div>';
+        detalhe = '<div class="relatorio-custos-view"><div class="grid grid-4">'+mini('CMV',fmt(cmv),'Conforme regra de custo de cada venda')+mini('Lucro bruto',fmt(lucroBruto),'Receita menos CMV')+mini('Margem líquida',pct(margem),'Resultado / receita')+mini('Contribuição',fmt(contribuicao),'Receita menos CMV e comissões')+'</div><div class="grid grid-2" style="margin-top:14px">'+dre+'<div class="card card-pad"><h3>Ponto de equilíbrio</h3><div class="value">'+(pe===null?'—':pe+' unidades')+'</div><p class="hint">Cálculo: despesas operacionais ÷ contribuição média por unidade. A contribuição média considera faturamento menos CMV e comissões, dividido pelas unidades vendidas.</p><p><b>Despesas usadas no cálculo:</b> '+fmtMoney(despOper)+'</p><p><b>Contribuição média por unidade:</b> '+fmt(contribuicaoUn || null)+'</p><p class="hint">É uma estimativa gerencial. O ERP ainda não classifica formalmente despesas fixas e variáveis.</p></div></div></div>';
       } else if (secao === 'planejamento') {
         detalhe = window.viewPlanejamentoFinanceiro ? window.viewPlanejamentoFinanceiro() : '';
       } else if (secao === 'caixa') {
@@ -4438,12 +4440,19 @@ ${baseConfig.cuidados}
   window.vendasFaturamento = window.vendasFaturamento || saleTotal;
   window.saleCommission = saleCommission;
   window.saleCommissionRate = saleCommissionRate;
-  // CMV real: cada unidade vendida herda o custo histórico do lote identificado pela etiqueta.
+  // Vendas antigas usam o custo teórico da ficha de Produtos; novas vendas usam o custo real por etiqueta/lote.
   function saleCost(v){
     let total=0;
     for(const it of (v.itens||[])){
       const qty=Number(it.qty);
       if(!Number.isInteger(qty)||qty<0) return null;
+      if(v.custoMetodo!=='real'){
+        const produto=(DB.produtos||[]).find(p=>p.id===it.produtoId);
+        const unit=produto&&window.custoInsumosPorUnidade?window.custoInsumosPorUnidade(produto.id):null;
+        if(!Number.isFinite(Number(unit))||Number(unit)<0) return null;
+        total+=Number(unit)*qty;
+        continue;
+      }
       const codes=(v.origem==='bipagem'&&v.codigo)?[v.codigo]:(Array.isArray(v.etiquetasBaixadas)?v.etiquetasBaixadas:[]);
       const codigosItem=codes.filter(c=>{
         const a=window.__findItemByCodeForCost?window.__findItemByCodeForCost(c):null;
@@ -5101,10 +5110,10 @@ ${baseConfig.cuidados}
     const cor=saldo===null?'':saldo>=0?'#2f7d4f':'#b3392f';
     const rotulo=saldo===null?'Indisponível':saldo>=0?'Saldo parcial positivo':'Saldo parcial negativo';
     const nota=!custoCompleto?'Há venda(s) sem ficha técnica/custo completo; resultado parcial não calculado.':todos?`Resultado parcial ${fmtMoney(apurado)} − retiradas no caixa ${fmtMoney(retiradas)}`:'Escolha "Todos os vendedores" para abater as retiradas do caixa';
-    return `<div class="section-title" style="margin-top:0"><h2>Demonstrativo do período</h2><span class="hint">Faturamento − custo real dos lotes − comissões. Não inclui todas as despesas do negócio.</span></div>
+    return `<div class="section-title" style="margin-top:0"><h2>Demonstrativo do período</h2><span class="hint">Faturamento − custo teórico das vendas antigas ou custo real das novas vendas − comissões. Não inclui todas as despesas do negócio.</span></div>
       <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:20px">
         <div class="card stat"><div class="label">Faturamento</div><div class="value">${fmtMoney(fat)}</div><div class="delta">${lista.length} venda(s) no período</div></div>
-        <div class="card stat"><div class="label">Custo real conhecido dos produtos</div><div class="value">${custoCompleto?fmtMoney(custo):'—'}</div><div class="delta">${custoCompleto?'Custo real dos lotes vendidos':'Há venda(s) com custo não identificado'}</div></div>
+        <div class="card stat"><div class="label">Custo dos produtos</div><div class="value">${custoCompleto?fmtMoney(custo):'—'}</div><div class="delta">${custoCompleto?'Custo real dos lotes vendidos':'Há venda(s) com custo não identificado'}</div></div>
         <div class="card stat"><div class="label">Comissões</div><div class="value">${fmtMoney(com)}</div><div class="delta">Conforme taxa registrada/perfil</div></div>
         <div class="card stat"><div class="label">Resultado parcial</div><div class="value">${apurado===null?'—':fmtMoney(apurado)}</div><div class="delta">Antes das demais despesas e impostos</div></div>
         <div class="card stat"${cor?` style="border:1.5px solid ${cor}"`:''}><div class="label">${rotulo}</div><div class="value"${cor?` style="color:${cor}"`:''}>${saldo===null?'—':fmtMoney(Math.abs(saldo))}</div><div class="delta">${nota}</div></div>
