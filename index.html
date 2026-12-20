@@ -5464,6 +5464,49 @@ ${baseConfig.cuidados}
     if(semCusto) console.warn('Migração de pró-labore: '+semCusto+' venda(s) não migradas por falta de custo completo.');
   }
 
+  // Migração de custo real: só recalcula lotes com estoque atual e snapshot histórico completo.
+  // Como o custo das vendas é obtido pelas etiquetas, atualizar o lote também atualiza o CMV histórico
+  // das unidades já vendidas desse mesmo lote, sem editar DB.vendas nem os registros financeiros.
+  async function migrarCustoRealLotesComEstoque(){
+    const lotes=Array.isArray(DB.producoes)?DB.producoes:[];
+    let atualizados=0, ignorados=0;
+    for(const lote of lotes){
+      const itens=Array.isArray(lote.itens)?lote.itens:[];
+      const disponiveis=itens.filter(bipItemDisponivel).length;
+      if(disponiveis<=0) continue; // Lotes sem estoque permanecem históricos e intocados.
+      const snapshot=Array.isArray(lote.custoInsumosSnapshot)?lote.custoInsumosSnapshot:[];
+      const qtd=Number(lote.quantidade);
+      if(!snapshot.length||!Number.isInteger(qtd)||qtd<=0){ignorados++;continue;}
+      let total=0, valido=true;
+      for(const item of snapshot){
+        const quantidade=Number(item.quantidade);
+        const unitario=Number(item.custoUnitario);
+        const subtotal=Number(item.custoTotal);
+        if(!Number.isFinite(quantidade)||quantidade<0||!Number.isFinite(unitario)||unitario<0||
+           !Number.isFinite(subtotal)||subtotal<0||
+           Math.abs(subtotal-(quantidade*unitario))>0.0002){valido=false;break;}
+        total+=subtotal;
+      }
+      if(!valido||!Number.isFinite(total)||total<0){ignorados++;continue;}
+      total=Number(total.toFixed(4));
+      const unitario=Number((total/qtd).toFixed(4));
+      if(lote.custoRealDisponivel===true&&Number(lote.custoTotalReal)===total&&
+         Number(lote.custoUnitarioReal)===unitario) continue;
+      lote.custoRealDisponivel=true;
+      lote.custoTotalReal=total;
+      lote.custoUnitarioReal=unitario;
+      lote.custoRealMigradoEm=new Date().toISOString();
+      atualizados++;
+    }
+    if(atualizados>0){
+      if(typeof window.saveKey==='function') await window.saveKey('producoes',DB.producoes);
+      else if(typeof window.salvarDadosNoFirebase==='function') await window.salvarDadosNoFirebase(DB);
+      else throw new Error('Persistência de produções indisponível.');
+      console.info('Migração de custo real concluída:',{lotesAtualizados:atualizados,lotesIgnorados:ignorados});
+    }
+    return {atualizados,ignorados};
+  }
+
   // CORREÇÃO 4: boot unificado, chamado pelo onAuthStateChanged do primeiro <script>
   window.__bootApp = async function(){
     const el = document.getElementById('currentUserEmail');
@@ -5482,6 +5525,7 @@ ${baseConfig.cuidados}
       try { await carregarUsuarios(); } catch {}
       try { await conciliarBaixasVendedores(); } catch (e) { console.error('Conciliação de vendas de vendedores falhou:', e); }
       publicarEtiquetasVendedor();
+      try { await migrarCustoRealLotesComEstoque(); } catch (e) { console.error('Migração de custo real dos lotes com estoque falhou:', e); }
       try { await migrarProlaboreHistorico(); } catch (e) { console.error('Migração histórica de pró-labore falhou:', e); }
     }
 
