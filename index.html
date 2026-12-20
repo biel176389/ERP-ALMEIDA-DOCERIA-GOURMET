@@ -85,6 +85,8 @@ window.fazerLoginApple = async () => {
   return await signInWithPopup(auth, provider);
 };
 window.fazerLogout = async () => await signOut(auth);
+// Sinaliza que o Firebase Auth terminou a inicialização e já aceita chamadas.
+if (typeof window.__resolverFirebaseAuth === 'function') window.__resolverFirebaseAuth();
 
 // CORREÇÃO 1: boot unificado — aguarda o RBAC do segundo <script> estar pronto
 onAuthStateChanged(auth, async (user) => {
@@ -1339,15 +1341,15 @@ tr.editable-row td { transition:background .16s ease; }
         <button type="button" class="login-tab" id="tabCadastrar" onclick="alternarAbaLogin('cadastrar')">Criar Conta</button>
       </div>
 
-      <form id="authForm" onsubmit="submeterAuth(event)">
+      <form id="authForm" onsubmit="return window.submeterAuth(event)">
         <div class="field" style="text-align: left;">
           <label>E-mail</label>
-          <input type="email" id="authEmail" class="input" placeholder="seu@email.com" required>
+          <input type="email" id="authEmail" name="email" class="input" placeholder="seu@email.com" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" required>
         </div>
         <div class="field" style="text-align: left;">
           <label>Senha</label>
           <div style="position:relative;">
-            <input type="password" id="authSenha" class="input" placeholder="••••••••" required style="padding-right:42px;">
+            <input type="password" id="authSenha" name="password" class="input" placeholder="••••••••" autocomplete="current-password" required style="padding-right:42px;">
             <button type="button" class="icon-btn" id="toggleSenhaBtn" onclick="alternarVisibilidadeSenha()" aria-label="Mostrar senha" style="position:absolute;right:3px;top:50%;transform:translateY(-50%);">
               <svg id="iconOlho" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
@@ -1405,6 +1407,18 @@ tr.editable-row td { transition:background .16s ease; }
   <script>
     /* ---------------- Auth UI Control ---------------- */
     let modoAuth = 'entrar';
+    let authEmAndamento = false;
+    // O módulo Firebase pode demorar a inicializar em redes móveis/iOS.
+    // O formulário aguarda a inicialização em vez de falhar por clicar cedo demais.
+    window.__firebaseAuthReady = new Promise(resolve => { window.__resolverFirebaseAuth = resolve; });
+    async function aguardarFirebaseAuth() {
+      if (typeof window.fazerLogin === 'function') return;
+      await Promise.race([
+        window.__firebaseAuthReady,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('A conexão segura ainda está iniciando. Aguarde alguns segundos e tente novamente.')), 15000))
+      ]);
+      if (typeof window.fazerLogin !== 'function') throw new Error('Não foi possível iniciar a autenticação. Atualize a página e tente novamente.');
+    }
 
     function alternarVisibilidadeSenha() {
       const input = document.getElementById('authSenha');
@@ -1426,38 +1440,61 @@ tr.editable-row td { transition:background .16s ease; }
       document.getElementById('btnAuthSubmit').textContent = modo === 'entrar' ? 'Entrar' : 'Cadastrar';
     }
 
-    async function submeterAuth(e) {
-      e.preventDefault();
-      const email = document.getElementById('authEmail').value;
-      const senha = document.getElementById('authSenha').value;
+    window.submeterAuth = async function(e) {
+      if (e) e.preventDefault();
+      if (authEmAndamento) return false;
+      const emailInput = document.getElementById('authEmail');
+      const senhaInput = document.getElementById('authSenha');
+      const email = String(emailInput?.value || '').trim();
+      const senha = String(senhaInput?.value || '');
+      const btn = document.getElementById('btnAuthSubmit');
+      const textoOriginal = modoAuth === 'cadastrar' ? 'Cadastrar' : 'Entrar';
+      if (!email || !senha) {
+        toast('Preencha o e-mail e a senha para continuar.', 'err');
+        return false;
+      }
       const msgErroAuth = (err) => ({
         'auth/email-already-in-use': 'Este e-mail já tem conta. Use a aba Entrar.',
         'auth/invalid-email': 'E-mail inválido.',
         'auth/weak-password': 'Senha fraca: use pelo menos 6 caracteres.',
         'auth/user-disabled': 'Esta conta foi bloqueada. Fale com o administrador.',
         'auth/invalid-credential': 'E-mail ou senha incorretos.',
+        'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
         'auth/wrong-password': 'E-mail ou senha incorretos.',
         'auth/user-not-found': 'E-mail ou senha incorretos.',
         'auth/too-many-requests': 'Muitas tentativas. Aguarde um pouco e tente de novo.',
-        'auth/network-request-failed': 'Sem conexão com a internet.',
-        'auth/operation-not-allowed': 'Cadastro por e-mail desativado no Firebase (Authentication → Sign-in method).'
-      }[err.code] || (err.code || err.message));
-      const btn = document.getElementById('btnAuthSubmit');
-      if (btn) btn.disabled = true;
+        'auth/network-request-failed': 'Falha de conexão. Verifique a internet e tente novamente.',
+        'auth/operation-not-allowed': 'O acesso por e-mail e senha não está habilitado no Firebase Authentication.'
+      }[err.code] || (err.message || err.code || 'Erro desconhecido.'));
+      authEmAndamento = true;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = modoAuth === 'cadastrar' ? 'Criando conta...' : 'Conectando...';
+        btn.setAttribute('aria-busy', 'true');
+      }
       try {
+        await aguardarFirebaseAuth();
         if (modoAuth === 'cadastrar') {
-          await window.fazerCadastro(email.trim(), senha);
+          await window.fazerCadastro(email, senha);
           toast('Conta criada com sucesso!', 'ok');
         } else {
-          await window.fazerLogin(email.trim(), senha);
+          await window.fazerLogin(email, senha);
           toast('Login realizado com sucesso!', 'ok');
         }
       } catch (err) {
-        toast((modoAuth === 'cadastrar' ? 'Não foi possível criar a conta: ' : 'Não foi possível entrar: ') + msgErroAuth(err), 'err');
+        const mensagem = err.code ? msgErroAuth(err) : err.message;
+        toast((modoAuth === 'cadastrar' ? 'Não foi possível criar a conta: ' : 'Não foi possível entrar: ') + mensagem, 'err');
+        console.error('Falha no login por e-mail/senha:', err);
       } finally {
-        if (btn) btn.disabled = false;
+        authEmAndamento = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = textoOriginal;
+          btn.removeAttribute('aria-busy');
+        }
       }
-    }
+      return false;
+    };
 
     async function submeterGoogle() {
       try {
