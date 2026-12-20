@@ -239,42 +239,94 @@ console.log("Firebase e Autenticação inicializados com sucesso!");
   ::selection { background: var(--wine-light); }
 
   #loginScreen {
-    display: flex; align-items: center; justify-content: center;
-    min-height: 100dvh; padding: 20px;
-    background: linear-gradient(135deg, var(--wine-dark) 0%, var(--wine) 100%);
+    display:flex; align-items:center; justify-content:center;
+    min-height:100vh; min-height:100dvh;
+    padding:24px 18px calc(24px + env(safe-area-inset-bottom));
+    box-sizing:border-box;
+    background:
+      radial-gradient(ellipse at 18% 12%, rgba(221,184,137,.18), transparent 34%),
+      radial-gradient(ellipse at 85% 88%, rgba(104,65,44,.48), transparent 38%),
+      linear-gradient(145deg,#2b1b16 0%,#513326 48%,#6b4532 100%);
   }
   .login-card {
-    background: var(--surface); border-radius: var(--radius);
-    padding: 32px 28px; width: 100%; max-width: 400px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.25); text-align: center;
+    position:relative; overflow:hidden;
+    width:100%; max-width:420px; box-sizing:border-box;
+    padding:34px 30px 28px;
+    border:1px solid rgba(255,255,255,.58);
+    border-radius:24px;
+    background:#fbf8f2; color:#34241d;
+    box-shadow:0 26px 70px rgba(12,7,5,.34),0 4px 14px rgba(12,7,5,.12);
+    text-align:center;
   }
-  .login-card .brand-title { color: var(--wine-dark); font-size: 24px; margin-bottom: 4px; }
-  .login-card .brand-sub {
-    color: var(--muted); font-size: 11px; letter-spacing: .08em;
-    text-transform: uppercase; font-family: 'IBM Plex Mono', monospace; margin-bottom: 24px;
+  .login-card:before {
+    content:""; position:absolute; inset:0 0 auto; height:5px;
+    background:linear-gradient(90deg,#8a5a3b,#c49a70,#8a5a3b);
   }
-  .login-tabs { display: flex; gap: 8px; margin-bottom: 20px; background: var(--surface-2); padding: 4px; border-radius: 8px; }
-  .login-tab { flex: 1; padding: 8px; border: none; background: transparent; font-weight: 700; font-size: 12.5px; color: var(--muted); cursor: pointer; border-radius: 6px; }
-  .login-tab.active { background: #fff; color: var(--wine-dark); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-  .login-social-buttons {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px; margin-top: 12px; width: 100%;
+  .login-brand-mark {
+    width:62px; height:62px; display:grid; place-items:center;
+    margin:0 auto 16px; border-radius:20px;
+    color:#f8efe2; background:linear-gradient(145deg,#60402f,#39251c);
+    box-shadow:0 8px 20px rgba(67,43,30,.2);
   }
+  .login-brand-name {
+    color:#38271f; font-family:'Fraunces',Georgia,serif;
+    font-size:27px; line-height:1.1; font-weight:700; letter-spacing:-.5px;
+  }
+  .login-brand-sub {
+    margin:7px 0 25px; color:#8b7667; font-size:10px;
+    letter-spacing:.2em; text-transform:uppercase;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .login-welcome { margin:0 0 6px; color:#49352a; font-size:15px; font-weight:800; }
+  .login-description {
+    min-height:40px; margin:0 auto 20px; max-width:290px;
+    color:#88786d; font-size:12.5px; line-height:1.6;
+  }
+  .login-tabs {
+    display:flex; gap:5px; margin:0 0 22px; padding:5px;
+    border:1px solid #eee5da; border-radius:12px; background:#f1ece4;
+  }
+  .login-tab {
+    flex:1; min-height:42px; padding:9px 12px; border:0;
+    border-radius:9px; background:transparent; color:#8b7b70;
+    font:700 13px 'Manrope',sans-serif; cursor:pointer;
+    transition:background .18s ease,color .18s ease,box-shadow .18s ease;
+  }
+  .login-tab.active {
+    background:#fff; color:#4a3023;
+    box-shadow:0 2px 7px rgba(55,37,26,.1);
+  }
+  .login-social-buttons { display:flex; flex-direction:column; gap:11px; width:100%; }
   .login-social-buttons button {
-    width: 100%; min-width: 0; min-height: 48px; margin: 0;
-    padding: 10px 8px; border-radius: 9px; font: 600 13px inherit;
-    display: flex; align-items: center; justify-content: center; gap: 7px;
-    cursor: pointer; white-space: nowrap;
+    display:flex; align-items:center; justify-content:center; gap:11px;
+    width:100%; min-height:54px; box-sizing:border-box; padding:12px 16px;
+    border-radius:12px; font:700 13.5px 'Manrope',sans-serif;
+    cursor:pointer; transition:transform .16s ease,background .16s ease,box-shadow .16s ease;
+    -webkit-tap-highlight-color:transparent;
   }
+  .login-social-buttons button:active { transform:scale(.985); }
+  .login-social-buttons button:focus-visible { outline:3px solid #b88a66; outline-offset:3px; }
+  .login-social-buttons button:disabled { opacity:.65; cursor:wait; }
   .login-btn-google {
-    background: #fff; border: 1px solid var(--line); color: var(--ink);
+    background:#fff; border:1px solid #e5ddd3; color:#382b24;
+    box-shadow:0 2px 5px rgba(55,37,26,.04);
   }
-  .login-btn-google:hover { background: var(--surface-2); }
-  .login-btn-apple {
-    background: #000; border: 1px solid #111; color: #fff;
+  .login-btn-google:hover { background:#faf7f2; box-shadow:0 4px 12px rgba(55,37,26,.08); }
+  .login-btn-apple { background:#211c19; border:1px solid #211c19; color:#fff; }
+  .login-btn-apple:hover { background:#39302b; }
+  .login-provider-icon { flex:0 0 20px; width:20px; height:20px; }
+  .login-footnote {
+    display:flex; align-items:center; justify-content:center; gap:7px;
+    margin:22px 0 0; color:#9a8b80; font-size:10.5px; line-height:1.5;
   }
-  .login-btn-apple:hover { background: #222; }
-
+  .login-footnote svg { flex:0 0 13px; }
+  @media(max-width:420px) {
+    .login-card { padding:30px 22px 24px; border-radius:21px; }
+    .login-brand-name { font-size:25px; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .login-tab,.login-social-buttons button { transition:none; }
+  }
   #app { display: none; min-height: 100dvh; }
   /* Menu principal horizontal no topo */
   .sidebar, .mobile-nav { display: none !important; }
@@ -1332,47 +1384,41 @@ tr.editable-row td { transition:background .16s ease; }
 <body>
 
   <div id="loginScreen">
-    <div class="login-card">
-      <div class="brand-title">Almeida Doceria</div>
-      <div class="brand-sub">Acesso ao Sistema ERP</div>
-      
-      <div class="login-tabs">
-        <button type="button" class="login-tab active" id="tabEntrar" onclick="alternarAbaLogin('entrar')">Entrar</button>
-        <button type="button" class="login-tab" id="tabCadastrar" onclick="alternarAbaLogin('cadastrar')">Criar Conta</button>
+    <section class="login-card" aria-label="Acesso ao Almeida Doceria Gourmet">
+      <div class="login-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="38" height="38" fill="none">
+          <path d="M24 7 39 17v14L24 41 9 31V17L24 7Z" stroke="currentColor" stroke-width="1.5" opacity=".75"/>
+          <path d="M17 31 24 15l7 16M19.5 25h9" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="35" cy="12" r="2" fill="#d9b58d"/>
+        </svg>
+      </div>
+      <div class="login-brand-name">Almeida Doceria</div>
+      <div class="login-brand-sub">Gourmet · Sistema de gestão</div>
+
+      <div class="login-tabs" role="tablist" aria-label="Tipo de acesso">
+        <button type="button" class="login-tab active" id="tabEntrar" role="tab" aria-selected="true" onclick="alternarAbaLogin('entrar')">Entrar</button>
+        <button type="button" class="login-tab" id="tabCadastrar" role="tab" aria-selected="false" onclick="alternarAbaLogin('cadastrar')">Criar Conta</button>
       </div>
 
-      <form id="authForm" onsubmit="return window.submeterAuth(event)">
-        <div class="field" style="text-align: left;">
-          <label>E-mail</label>
-          <input type="email" id="authEmail" name="email" class="input" placeholder="seu@email.com" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" required>
-        </div>
-        <div class="field" style="text-align: left;">
-          <label>Senha</label>
-          <div style="position:relative;">
-            <input type="password" id="authSenha" name="password" class="input" placeholder="••••••••" autocomplete="current-password" required style="padding-right:42px;">
-            <button type="button" class="icon-btn" id="toggleSenhaBtn" onclick="alternarVisibilidadeSenha()" aria-label="Mostrar senha" style="position:absolute;right:3px;top:50%;transform:translateY(-50%);">
-              <svg id="iconOlho" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </div>
-        </div>
-        <button type="submit" id="btnAuthSubmit" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 8px;">
-          Entrar
-        </button>
-      </form>
-
-      <div class="divider"></div>
+      <h2 class="login-welcome" id="loginWelcome">Que bom ter você de volta!</h2>
+      <p class="login-description" id="loginDescription">Acesse seu sistema com segurança usando sua conta Google ou Apple.</p>
 
       <div class="login-social-buttons">
-        <button type="button" class="login-btn-google" onclick="submeterGoogle()">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
-          Entrar com Google
+        <button type="button" class="login-btn-google" id="btnGoogleLogin" onclick="submeterGoogle()">
+          <svg class="login-provider-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+          <span id="googleButtonText">Continuar com Google</span>
         </button>
-        <button type="button" class="login-btn-apple" onclick="submeterApple()" aria-label="Entrar com Apple">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.37 12.22c.02 2.14 1.87 2.85 1.89 2.86-.02.05-.3 1.04-.98 2.06-.59.88-1.2 1.75-2.16 1.77-.94.02-1.25-.57-2.33-.57-1.08 0-1.42.55-2.31.59-.92.03-1.62-.95-2.21-1.82-1.21-1.76-2.13-4.97-.89-7.14.62-1.08 1.72-1.76 2.91-1.78.91-.02 1.77.62 2.33.62.56 0 1.61-.77 2.72-.66.47.02 1.79.19 2.64 1.43-.07.04-1.58.92-1.61 2.64ZM14.58 6.3c.48-.58.8-1.39.71-2.2-.69.03-1.52.46-2.02 1.04-.44.51-.83 1.33-.72 2.12.77.06 1.55-.39 2.03-.96Z"/></svg>
-          Entrar com Apple
+        <button type="button" class="login-btn-apple" id="btnAppleLogin" onclick="submeterApple()">
+          <svg class="login-provider-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.37 12.22c.02 2.14 1.87 2.85 1.89 2.86-.02.05-.3 1.04-.98 2.06-.59.88-1.2 1.75-2.16 1.77-.94.02-1.25-.57-2.33-.57-1.08 0-1.42.55-2.31.59-.92.03-1.62-.95-2.21-1.82-1.21-1.76-2.13-4.97-.89-7.14.62-1.08 1.72-1.76 2.91-1.78.91-.02 1.77.62 2.33.62.56 0 1.61-.77 2.72-.66.47.02 1.79.19 2.64 1.43-.07.04-1.58.92-1.61 2.64ZM14.58 6.3c.48-.58.8-1.39.71-2.2-.69.03-1.52.46-2.02 1.04-.44.51-.83 1.33-.72 2.12.77.06 1.55-.39 2.03-.96Z"/></svg>
+          <span id="appleButtonText">Continuar com Apple</span>
         </button>
       </div>
-    </div>
+
+      <p class="login-footnote">
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V4.8a2.5 2.5 0 0 1 5 0V7"/></svg>
+        Autenticação segura pelo Firebase
+      </p>
+    </section>
   </div>
 
   <div id="app">
@@ -1407,120 +1453,78 @@ tr.editable-row td { transition:background .16s ease; }
   <script>
     /* ---------------- Auth UI Control ---------------- */
     let modoAuth = 'entrar';
-    let authEmAndamento = false;
-    // O módulo Firebase pode demorar a inicializar em redes móveis/iOS.
-    // O formulário aguarda a inicialização em vez de falhar por clicar cedo demais.
-    window.__firebaseAuthReady = new Promise(resolve => { window.__resolverFirebaseAuth = resolve; });
-    async function aguardarFirebaseAuth() {
-      if (typeof window.fazerLogin === 'function') return;
-      await Promise.race([
-        window.__firebaseAuthReady,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('A conexão segura ainda está iniciando. Aguarde alguns segundos e tente novamente.')), 15000))
-      ]);
-      if (typeof window.fazerLogin !== 'function') throw new Error('Não foi possível iniciar a autenticação. Atualize a página e tente novamente.');
-    }
-
-    function alternarVisibilidadeSenha() {
-      const input = document.getElementById('authSenha');
-      const icon = document.getElementById('iconOlho');
-      if (!input) return;
-      const ficaraVisivel = input.type === 'password';
-      input.type = ficaraVisivel ? 'text' : 'password';
-      if (icon) {
-        icon.innerHTML = ficaraVisivel
-          ? '<path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.24 4.24M9.9 4.24A11 11 0 0 1 12 4c7 0 11 7 11 7a13.3 13.3 0 0 1-3.1 3.8M6.1 6.1A13.4 13.4 0 0 0 1 11s4 7 11 7c1.5 0 2.87-.3 4.1-.8"/>'
-          : '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/>';
-      }
-    }
+    let authSocialEmAndamento = false;
+    let loginEmRedirecionamento = false;
 
     function alternarAbaLogin(modo) {
-      modoAuth = modo;
-      document.getElementById('tabEntrar').classList.toggle('active', modo === 'entrar');
-      document.getElementById('tabCadastrar').classList.toggle('active', modo === 'cadastrar');
-      document.getElementById('btnAuthSubmit').textContent = modo === 'entrar' ? 'Entrar' : 'Cadastrar';
+      modoAuth = modo === 'cadastrar' ? 'cadastrar' : 'entrar';
+      const criando = modoAuth === 'cadastrar';
+      document.getElementById('tabEntrar')?.classList.toggle('active', !criando);
+      document.getElementById('tabCadastrar')?.classList.toggle('active', criando);
+      document.getElementById('tabEntrar')?.setAttribute('aria-selected', String(!criando));
+      document.getElementById('tabCadastrar')?.setAttribute('aria-selected', String(criando));
+      const welcome = document.getElementById('loginWelcome');
+      const description = document.getElementById('loginDescription');
+      if (welcome) welcome.textContent = criando ? 'Comece por aqui!' : 'Que bom ter você de volta!';
+      if (description) description.textContent = criando
+        ? 'Escolha Google ou Apple. No primeiro acesso, sua conta será criada automaticamente.'
+        : 'Acesse seu sistema com segurança usando sua conta Google ou Apple.';
+      const prefixo = criando ? 'Criar conta com ' : 'Continuar com ';
+      const googleText = document.getElementById('googleButtonText');
+      const appleText = document.getElementById('appleButtonText');
+      if (googleText) googleText.textContent = prefixo + 'Google';
+      if (appleText) appleText.textContent = prefixo + 'Apple';
     }
 
-    window.submeterAuth = async function(e) {
-      if (e) e.preventDefault();
-      if (authEmAndamento) return false;
-      const emailInput = document.getElementById('authEmail');
-      const senhaInput = document.getElementById('authSenha');
-      const email = String(emailInput?.value || '').trim();
-      const senha = String(senhaInput?.value || '');
-      const btn = document.getElementById('btnAuthSubmit');
-      const textoOriginal = modoAuth === 'cadastrar' ? 'Cadastrar' : 'Entrar';
-      if (!email || !senha) {
-        toast('Preencha o e-mail e a senha para continuar.', 'err');
-        return false;
-      }
-      const msgErroAuth = (err) => ({
-        'auth/email-already-in-use': 'Este e-mail já tem conta. Use a aba Entrar.',
-        'auth/invalid-email': 'E-mail inválido.',
-        'auth/weak-password': 'Senha fraca: use pelo menos 6 caracteres.',
-        'auth/user-disabled': 'Esta conta foi bloqueada. Fale com o administrador.',
-        'auth/invalid-credential': 'E-mail ou senha incorretos.',
-        'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
-        'auth/wrong-password': 'E-mail ou senha incorretos.',
-        'auth/user-not-found': 'E-mail ou senha incorretos.',
-        'auth/too-many-requests': 'Muitas tentativas. Aguarde um pouco e tente de novo.',
-        'auth/network-request-failed': 'Falha de conexão. Verifique a internet e tente novamente.',
-        'auth/operation-not-allowed': 'O acesso por e-mail e senha não está habilitado no Firebase Authentication.'
-      }[err.code] || (err.message || err.code || 'Erro desconhecido.'));
-      authEmAndamento = true;
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = modoAuth === 'cadastrar' ? 'Criando conta...' : 'Conectando...';
-        btn.setAttribute('aria-busy', 'true');
-      }
-      try {
-        await aguardarFirebaseAuth();
-        if (modoAuth === 'cadastrar') {
-          await window.fazerCadastro(email, senha);
-          toast('Conta criada com sucesso!', 'ok');
-        } else {
-          await window.fazerLogin(email, senha);
-          toast('Login realizado com sucesso!', 'ok');
-        }
-      } catch (err) {
-        const mensagem = err.code ? msgErroAuth(err) : err.message;
-        toast((modoAuth === 'cadastrar' ? 'Não foi possível criar a conta: ' : 'Não foi possível entrar: ') + mensagem, 'err');
-        console.error('Falha no login por e-mail/senha:', err);
-      } finally {
-        authEmAndamento = false;
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = textoOriginal;
-          btn.removeAttribute('aria-busy');
-        }
-      }
-      return false;
-    };
-
-    async function submeterGoogle() {
-      try {
-        await window.fazerLoginGoogle();
-        toast('Login Google realizado!', 'ok');
-      } catch (err) {
-        toast('Erro no login Google: ' + err.message, 'err');
+    function definirEstadoLoginSocial(carregando, provedor) {
+      const google = document.getElementById('btnGoogleLogin');
+      const apple = document.getElementById('btnAppleLogin');
+      [google, apple].forEach(btn => { if (btn) btn.disabled = carregando; });
+      if (!carregando) {
+        const g = document.getElementById('googleButtonText');
+        const a = document.getElementById('appleButtonText');
+        if (g) g.textContent = (modoAuth === 'cadastrar' ? 'Criar conta com ' : 'Continuar com ') + 'Google';
+        if (a) a.textContent = (modoAuth === 'cadastrar' ? 'Criar conta com ' : 'Continuar com ') + 'Apple';
+      } else {
+        const target = document.getElementById(provedor === 'apple' ? 'appleButtonText' : 'googleButtonText');
+        if (target) target.textContent = 'Conectando...';
       }
     }
 
-    async function submeterApple() {
+    async function executarLoginSocial(provedor) {
+      if (authSocialEmAndamento || loginEmRedirecionamento) return;
+      authSocialEmAndamento = true;
+      definirEstadoLoginSocial(true, provedor);
       try {
-        await window.fazerLoginApple();
-        toast('Login com Apple realizado!', 'ok');
+        const iniciar = provedor === 'apple' ? window.fazerLoginApple : window.fazerLoginGoogle;
+        if (typeof iniciar !== 'function') {
+          throw new Error('O serviço de autenticação ainda está carregando. Atualize a página e tente novamente.');
+        }
+        await iniciar();
+        // O Firebase atualiza a sessão e o onAuthStateChanged abre o ERP.
+        toast('Autenticação concluída. Abrindo o sistema...', 'ok');
       } catch (err) {
         const mensagens = {
-          'auth/popup-closed-by-user': 'A janela de autenticação foi fechada antes da conclusão.',
-          'auth/cancelled-popup-request': 'Já existe uma autenticação em andamento.',
-          'auth/operation-not-allowed': 'Ative o provedor Apple no Firebase Authentication.',
-          'auth/unauthorized-domain': 'Este domínio não está autorizado no Firebase Authentication.',
-          'auth/invalid-credential': 'A configuração do provedor Apple no Firebase precisa ser conferida.'
+          'auth/popup-closed-by-user': 'A janela de autenticação foi fechada antes da conclusão. Tente novamente.',
+          'auth/cancelled-popup-request': 'Já existe uma autenticação em andamento. Aguarde um instante.',
+          'auth/operation-not-allowed': provedor === 'apple'
+            ? 'O acesso com Apple ainda não está habilitado no Firebase Authentication.'
+            : 'O acesso com Google ainda não está habilitado no Firebase Authentication.',
+          'auth/unauthorized-domain': 'Este endereço do ERP não está autorizado no Firebase Authentication.',
+          'auth/account-exists-with-different-credential': 'Este e-mail já está vinculado a outro método de acesso. Entre usando o provedor original.',
+          'auth/network-request-failed': 'Falha de conexão. Verifique a internet e tente novamente.',
+          'auth/invalid-credential': 'Não foi possível validar a conta. Confira a configuração do provedor no Firebase.'
         };
-        toast('Erro no login Apple: ' + (mensagens[err.code] || err.message), 'err');
-        console.error('Erro de autenticação Apple:', err);
+        toast('Erro no acesso com ' + (provedor === 'apple' ? 'Apple: ' : 'Google: ') + (mensagens[err.code] || err.message || 'Tente novamente.'), 'err');
+        console.error('Falha na autenticação social (' + provedor + '):', err);
+      } finally {
+        authSocialEmAndamento = false;
+        definirEstadoLoginSocial(false);
       }
     }
+
+    window.submeterGoogle = () => executarLoginSocial('google');
+    window.submeterApple = () => executarLoginSocial('apple');
 
     /* ---------------- helpers ---------------- */
     const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
