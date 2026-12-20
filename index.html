@@ -893,6 +893,9 @@ console.log("Firebase e Autenticação inicializados com sucesso!");
 :root[data-theme="dark"] .login-tab{color:var(--muted)}
 :root[data-theme="dark"] .login-tab.active{background:#7D6440;color:#fff}
 :root[data-theme="dark"] .login-btn-google{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .login-brand-name,:root[data-theme="dark"] .login-welcome{color:var(--ink)}
+:root[data-theme="dark"] .login-brand-sub,:root[data-theme="dark"] .login-description,:root[data-theme="dark"] .login-footnote{color:var(--muted)}
+:root[data-theme="dark"] .login-card:before{opacity:.8}
 :root[data-theme="dark"] .divider,:root[data-theme="dark"] .table-wrap{border-color:var(--line)}
 .top-nav button.theme-toggle{border:1px solid var(--line);color:var(--wine-dark)}
 .top-nav button.theme-toggle:hover{background:var(--surface-2)}
@@ -1455,6 +1458,18 @@ tr.editable-row td { transition:background .16s ease; }
     let modoAuth = 'entrar';
     let authSocialEmAndamento = false;
     let loginEmRedirecionamento = false;
+    // Aguarda os módulos do Firebase ficarem prontos, inclusive em conexões móveis lentas.
+    window.__firebaseAuthReady = new Promise(resolve => { window.__resolverFirebaseAuth = resolve; });
+    async function aguardarFirebaseAuthSocial() {
+      if (typeof window.fazerLoginGoogle === 'function' && typeof window.fazerLoginApple === 'function') return;
+      await Promise.race([
+        window.__firebaseAuthReady,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('A autenticação ainda está carregando. Aguarde alguns segundos e tente novamente.')), 15000))
+      ]);
+      if (typeof window.fazerLoginGoogle !== 'function' || typeof window.fazerLoginApple !== 'function') {
+        throw new Error('Não foi possível iniciar a autenticação. Atualize a página e tente novamente.');
+      }
+    }
 
     function alternarAbaLogin(modo) {
       modoAuth = modo === 'cadastrar' ? 'cadastrar' : 'entrar';
@@ -1496,10 +1511,8 @@ tr.editable-row td { transition:background .16s ease; }
       authSocialEmAndamento = true;
       definirEstadoLoginSocial(true, provedor);
       try {
+        await aguardarFirebaseAuthSocial();
         const iniciar = provedor === 'apple' ? window.fazerLoginApple : window.fazerLoginGoogle;
-        if (typeof iniciar !== 'function') {
-          throw new Error('O serviço de autenticação ainda está carregando. Atualize a página e tente novamente.');
-        }
         await iniciar();
         // O Firebase atualiza a sessão e o onAuthStateChanged abre o ERP.
         toast('Autenticação concluída. Abrindo o sistema...', 'ok');
