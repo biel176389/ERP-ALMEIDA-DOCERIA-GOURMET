@@ -1235,6 +1235,11 @@ input,select,textarea{font-size:16px!important;max-width:100%;min-width:0}
   .mobile-dock{min-height:calc(66px + env(safe-area-inset-bottom));padding:5px 6px max(7px,env(safe-area-inset-bottom));padding-bottom:max(7px,env(safe-area-inset-bottom));}
   .mobile-dock-item{min-width:0;min-height:48px;font-size:clamp(8px,2.5vw,10px);white-space:normal;text-align:center}
   .mobile-dock-item span{max-width:100%;overflow-wrap:anywhere}
+  /* Rótulos do dock nunca quebram linha no Safari/iPhone. */
+  .mobile-dock-item{min-width:0;flex:1 1 0;white-space:nowrap!important;overflow:hidden}
+  .mobile-dock-item span{display:block;max-width:100%;white-space:nowrap!important;overflow:hidden;text-overflow:clip;overflow-wrap:normal;word-break:keep-all;font-size:clamp(8px,2.25vw,9px);line-height:1.1}
+  .mobile-dock-group{flex:1 1 0;min-width:0}
+
   .mobile-scan-button{flex:0 0 52px;width:52px;height:52px}
   .mobile-dock-popover{bottom:calc(100% + 10px);max-height:min(55dvh,420px);overflow-y:auto;overscroll-behavior:contain}
   .card-pad{padding:clamp(12px,3.5vw,17px)}
@@ -4846,7 +4851,7 @@ ${baseConfig.cuidados}
       ${vendas?`<button type="button" class="mobile-dock-item ${window.ROUTE==='vendas'?'active':''}" data-mobile-route="vendas">${vendas.icon()}<span>Vendas</span></button>`:''}
       <button type="button" class="mobile-scan-button" data-mobile-scan aria-label="Abrir câmera para bipagem">${(window.iconScan||(()=>''))()}<span>Bipar</span></button>
       ${groupButton('financeiro',(window.iconCash||(()=>''))())}
-      ${config?`<button type="button" class="mobile-dock-item ${window.ROUTE==='config'?'active':''}" data-mobile-route="config">${config.icon()}<span>Configuração</span></button>`:''}`;
+      ${config?`<button type="button" class="mobile-dock-item ${window.ROUTE==='config'?'active':''}" data-mobile-route="config">${config.icon()}<span>Ajustes</span></button>`:''}`;
     dock.querySelectorAll('[data-mobile-route]').forEach(b=>b.onclick=()=>{mobileGroupOpen='';window.setRoute(b.dataset.mobileRoute);renderMobileDock();});
     dock.querySelectorAll('[data-mobile-group]').forEach(b=>b.onclick=()=>{mobileGroupOpen=mobileGroupOpen===b.dataset.mobileGroup?'':b.dataset.mobileGroup;renderMobileDock();});
     const scan=dock.querySelector('[data-mobile-scan]');if(scan)scan.onclick=()=>window.abrirBipagemMobile();
@@ -5528,20 +5533,38 @@ ${baseConfig.cuidados}
   // ---------- Render central com bloqueio de rota e ações ----------
   window.render = async function(){
     if(!can(window.ROUTE)) window.ROUTE=allowedNav()[0]?.id||'produtos';
+    const renderToken=window.__renderToken=(window.__renderToken||0)+1;
+    const route=window.ROUTE;
     window.renderNav();
-    const title=titles[window.ROUTE]||['ERP',''];
+    const title=titles[route]||['ERP',''];
     document.getElementById('pageTitle').textContent=title[0]; document.getElementById('pageSub').textContent=title[1];
     const c=document.getElementById('content'), actions=document.getElementById('topbarActions'); actions.innerHTML='';
-    if(window.ROUTE==='dashboard'){ c.innerHTML=window.viewDashboard(); if(isAdmin()&&window.renderDashCharts) window.renderDashCharts(); }
-    else if(window.ROUTE==='estoque'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalInsumo()">+ Novo Insumo</button>`; c.innerHTML=window.viewEstoque(); }
-    else if(window.ROUTE==='produtos'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalProduto()">+ Novo Produto</button>`; c.innerHTML=window.viewProdutos(); }
-    else if(window.ROUTE==='producao'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalProducao()">+ Nova Produção</button>`; c.innerHTML=window.viewProducao(); }
-    else if(window.ROUTE==='vendas'){ if(isAdmin()||isSeller()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalVenda()">+ Nova Venda Manual</button>`; c.innerHTML=window.viewVendas(); }
-        else if(window.ROUTE==='bipagem') c.innerHTML=window.viewBipagem();
-    else if(window.ROUTE==='etiquetas') c.innerHTML=window.viewEtiquetas();
-    else if(window.ROUTE==='relatorios') c.innerHTML=window.viewRelatorios();
-    else if(window.ROUTE==='comissoes') { if(isAdmin() && !window.__usersCache.length) await carregarUsuarios(); c.innerHTML=window.viewComissoes(); }
-    else if(window.ROUTE==='config') c.innerHTML=window.viewConfig() + (isAdmin() ? await window.viewUsuarios() : '') + `<div class="settings-logout card card-pad"><div><b>Sair da conta</b><p class="hint">Encerra sua sessão neste dispositivo.</p></div><button type="button" class="btn btn-secondary" onclick="if(confirm('Deseja realmente sair da conta?')) window.fazerLogout()">${iconLogout()} Sair da conta</button></div>`;
+    c.innerHTML='';
+    if(route==='dashboard'){ c.innerHTML=window.viewDashboard(); if(isAdmin()&&window.renderDashCharts) window.renderDashCharts(); }
+    else if(route==='estoque'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalInsumo()">+ Novo Insumo</button>`; c.innerHTML=window.viewEstoque(); }
+    else if(route==='produtos'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalProduto()">+ Novo Produto</button>`; c.innerHTML=window.viewProdutos(); }
+    else if(route==='producao'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalProducao()">+ Nova Produção</button>`; c.innerHTML=window.viewProducao(); }
+    else if(route==='vendas'){ if(isAdmin()||isSeller()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalVenda()">+ Nova Venda Manual</button>`; c.innerHTML=window.viewVendas(); }
+    else if(route==='bipagem') c.innerHTML=window.viewBipagem();
+    else if(route==='etiquetas') c.innerHTML=window.viewEtiquetas();
+    else if(route==='relatorios') c.innerHTML=window.viewRelatorios();
+    else if(route==='comissoes') {
+      if(isAdmin() && !window.__usersCache.length) await carregarUsuarios();
+      if(renderToken!==window.__renderToken || route!==window.ROUTE) return;
+      c.innerHTML=window.viewComissoes();
+    }
+    else if(route==='config') {
+      c.innerHTML='<div class="card card-pad" role="status">Carregando configurações…</div>';
+      try {
+        const configHtml=window.viewConfig();
+        const usersHtml=isAdmin() ? await window.viewUsuarios() : '';
+        if(renderToken!==window.__renderToken || route!==window.ROUTE) return;
+        c.innerHTML=configHtml + usersHtml + `<div class="settings-logout card card-pad"><div><b>Sair da conta</b><p class="hint">Encerra sua sessão neste dispositivo.</p></div><button type="button" class="btn btn-secondary" onclick="if(confirm('Deseja realmente sair da conta?')) window.fazerLogout()">${iconLogout()} Sair da conta</button></div>`;
+      } catch(error) {
+        console.error('Falha ao renderizar Configurações:',error);
+        if(renderToken===window.__renderToken && route===window.ROUTE) c.innerHTML='<div class="card card-pad"><b>Não foi possível carregar as configurações.</b><p class="hint">Tente novamente. Se o problema continuar, verifique sua conexão e o console do navegador.</p></div>';
+      }
+    }
   };
 
   ['salvarInsumo','deletarInsumo','salvarProducao','deletarProducao','salvarConfig','salvarCaixa','deletarCaixa'].forEach(fn=>{
