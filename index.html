@@ -2636,7 +2636,7 @@ ${baseConfig.cuidados}
           </div>
           <div class="modal-foot">
             <button type="button" class="btn btn-secondary" onclick="fecharReceitaProduto()">Cancelar</button>
-            <button type="button" class="btn btn-primary" onclick="salvarRascunhoReceita()">Usar esta receita</button>
+            <button type="button" class="btn btn-primary" onclick="window.salvarRascunhoReceita()">Usar esta receita</button>
           </div>
         </section>`;
       layer.addEventListener('click', event => {
@@ -2675,18 +2675,49 @@ ${baseConfig.cuidados}
     }
 
     function salvarRascunhoReceita() {
-      const rendimentoInput = document.getElementById('recipeYield');
+      // Lê os controles diretamente do modal para não depender de eventos onchange/oninput
+      // que podem não ter atualizado o rascunho antes do toque no botão (especialmente no iOS).
+      const modal = document.querySelector('#modalRoot .recipe-modal-backdrop');
+      if (!modal) {
+        toast('A janela da receita não está mais aberta. Abra novamente e tente.', 'err');
+        return false;
+      }
+      const rendimentoInput = modal.querySelector('#recipeYield');
       const rendimento = rendimentoInput?.value === '' ? NaN : Number(rendimentoInput?.value);
       if (!Number.isInteger(rendimento) || rendimento < 1) {
-        return toast('Informe um rendimento inteiro de pelo menos 1 unidade.', 'err');
+        toast('Informe um rendimento inteiro de pelo menos 1 unidade.', 'err');
+        rendimentoInput?.focus();
+        return false;
       }
-      const receitaRascunho = (window.__recipeDraft || []).map(r => ({ ...r }));
+
+      const receitaRascunho = Array.from(modal.querySelectorAll('.recipe-row')).map(row => ({
+        insumoId: row.querySelector('select')?.value || '',
+        qtd: row.querySelector('input[type="number"]')?.value === '' ? '' : Number(row.querySelector('input[type="number"]')?.value)
+      }));
+      const linhasIncompletas = receitaRascunho.some(item => !item.insumoId || !(Number(item.qtd) > 0));
+      if (linhasIncompletas) {
+        toast('Revise a receita: selecione um insumo e informe uma quantidade maior que zero em cada linha, ou exclua a linha vazia.', 'err');
+        return false;
+      }
       const erroReceita = validarFichaTecnicaInsumos(receitaRascunho);
-      if (erroReceita) return toast(erroReceita, 'err');
-      window.__activeRecipe = receitaRascunho;
-      document.getElementById('prdRendimento').value = String(rendimento);
+      if (erroReceita) {
+        toast(erroReceita, 'err');
+        return false;
+      }
+
+      window.__activeRecipe = receitaRascunho.map(item => ({
+        insumoId: item.insumoId,
+        qtd: Number(item.qtd)
+      }));
+      const rendimentoProduto = document.getElementById('prdRendimento');
+      if (!rendimentoProduto) {
+        toast('Não foi possível atualizar o rendimento do produto. Feche e abra o cadastro novamente.', 'err');
+        return false;
+      }
+      rendimentoProduto.value = String(rendimento);
       atualizarResumoReceita();
       fecharReceitaProduto();
+      return true;
     }
 
     async function salvarProduto(id) {
