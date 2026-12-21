@@ -1770,14 +1770,17 @@ ${baseConfig.cuidados}
 
     async function saveKey(key, value) {
       try {
-        localStorage.setItem(chaveCacheUsuario(key), JSON.stringify(value));
         await window.setDoc(window.doc(window.db, 'erp_data', key), {
           dados: value,
           atualizadoEm: window.serverTimestamp()
         }, { merge: true });
+        // Atualiza o cache somente depois da confirmação do Firestore.
+        localStorage.setItem(chaveCacheUsuario(key), JSON.stringify(value));
+        return true;
       } catch (e) {
-        toast('Erro ao salvar dados', 'err');
-        console.error(e);
+        toast('Não foi possível salvar ' + key + ' no banco. Confira a conexão e tente novamente.', 'err');
+        console.error('Falha ao persistir', key, e);
+        return false;
       }
     }
 
@@ -2654,7 +2657,7 @@ ${baseConfig.cuidados}
             <option value="">Selecione Insumo...</option>
             ${DB.insumos.map(i => `<option value="${esc(i.id)}" ${i.id === r.insumoId ? 'selected' : ''}>${esc(i.nome)} (${esc(i.unidade)})</option>`).join('')}
           </select>
-          <input type="number" min="0" step="${insumoUsaQuantidadeInteira(findInsumo(r.insumoId)) ? '1' : '0.0001'}" placeholder="Quantidade" aria-label="Quantidade do insumo" class="input" value="${esc(r.qtd ?? 0)}" onchange="window.__recipeDraft[${index}].qtd = parseFloat(this.value)||0">
+          <input type="number" min="0" step="${insumoUsaQuantidadeInteira(findInsumo(r.insumoId)) ? '1' : '0.0001'}" placeholder="Quantidade" aria-label="Quantidade do insumo" class="input" value="${esc(r.qtd ?? 0)}" oninput="window.__recipeDraft[${index}].qtd = this.value === '' ? '' : Number(this.value)">
           <button type="button" class="icon-btn btn-delete-icon" title="Remover ingrediente da receita" aria-label="Remover ingrediente da receita" onclick="window.__recipeDraft.splice(${index},1); renderRecipeRows();">${iconeExcluirO5()}</button>
         </div>
       `).join('');
@@ -2686,7 +2689,8 @@ ${baseConfig.cuidados}
       fecharReceitaProduto();
     }
 
-    function salvarProduto(id) {
+    async function salvarProduto(id) {
+      if (window.__savingProduct) return;
       const nome = document.getElementById('prdNome').value.trim();
       if (!nome) return toast('Informe o nome do produto', 'err');
       const precoRaw = document.getElementById('prdPreco').value;
@@ -2704,7 +2708,18 @@ ${baseConfig.cuidados}
       if (!Number.isInteger(estoque) || estoque < 0) return toast('O estoque do produto deve ser um número inteiro, igual ou maior que zero.', 'err');
       if (!Number.isInteger(estoqueMin) || estoqueMin < 0) return toast('O estoque mínimo deve ser um número inteiro, igual ou maior que zero.', 'err');
       if (!Number.isInteger(rendimento) || rendimento < 1) return toast('Informe um rendimento inteiro de pelo menos 1 unidade.', 'err');
+      const receita = (window.__activeRecipe || [])
+        .filter(r => r.insumoId && Number(r.qtd) > 0)
+        .map(r => ({ insumoId: r.insumoId, qtd: Number(r.qtd) }));
+      const erroFichaTecnica = validarFichaTecnicaInsumos(receita, nome);
+      if (erroFichaTecnica) return toast(erroFichaTecnica, 'err');
+
+      const idx = id ? DB.produtos.findIndex(p => p.id === id) : -1;
+      if (id && idx < 0) return toast('Não foi possível localizar este produto. Atualize a tela e tente novamente.', 'err');
+      // Preserva propriedades de produto que não são editadas neste formulário.
+      const anterior = idx >= 0 ? DB.produtos[idx] : null;
       const prod = {
+        ...(anterior || {}),
         id: id || uid(),
         nome,
         sku: document.getElementById('prdSku').value.trim() || slug(nome),
@@ -2714,20 +2729,34 @@ ${baseConfig.cuidados}
         estoque,
         estoqueMin,
         rendimento,
-        receita: (window.__activeRecipe || []).filter(r => r.insumoId && Number(r.qtd) > 0)
+        receita
       };
-      const erroFichaTecnica = validarFichaTecnicaInsumos(prod.receita, nome);
-      if (erroFichaTecnica) return toast(erroFichaTecnica, 'err');
-      if (id) {
-        const idx = DB.produtos.findIndex(p => p.id === id);
-        if (idx !== -1) DB.produtos[idx] = prod;
-      } else {
-        DB.produtos.push(prod);
+
+      const produtosAnteriores = DB.produtos.slice();
+      if (idx >= 0) DB.produtos[idx] = prod;
+      else DB.produtos.push(prod);
+
+      window.__savingProduct = true;
+      const botaoSalvar = document.querySelector('#modalRoot .product-edit-modal .modal-foot .btn-primary');
+      if (botaoSalvar) { botaoSalvar.disabled = true; botaoSalvar.textContent = 'Salvando…'; }
+      try {
+        const salvo = await saveKey('produtos', DB.produtos);
+        if (!salvo) {
+          DB.produtos = produtosAnteriores;
+          if (botaoSalvar) { botaoSalvar.disabled = false; botaoSalvar.textContent = 'Salvar'; }
+          return;
+        }
+        fecharModalDirect();
+        await render();
+        toast('Produto e ficha técnica salvos!', 'ok');
+      } catch (e) {
+        DB.produtos = produtosAnteriores;
+        console.error('Erro ao salvar ficha técnica do produto:', e);
+        toast('Ocorreu um erro ao salvar a ficha técnica. Nenhuma alteração foi confirmada.', 'err');
+        if (botaoSalvar) { botaoSalvar.disabled = false; botaoSalvar.textContent = 'Salvar'; }
+      } finally {
+        window.__savingProduct = false;
       }
-      persist('produtos');
-      fecharModalDirect();
-      render();
-      toast('Produto salvo!', 'ok');
     }
 
     function deletarProduto(id) {
