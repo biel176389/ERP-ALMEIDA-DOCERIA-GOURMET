@@ -128,7 +128,7 @@ onAuthStateChanged(auth, async (user) => {
       window.currentUserRole = allowedRoles.includes(roleNormalizado) ? roleNormalizado : 'visualizador';
       window.currentUserComissao = Number(userData.comissaoPorcentagem ?? 20);
       const modulosBase = {
-        admin: ['estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
+        admin: ['dashboard','estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
         vendedor: ['produtos','vendas','bipagem','comissoes'],
         visualizador: ['estoque','produtos','producao','bipagem','etiquetas','relatorios']
       };
@@ -2008,6 +2008,7 @@ ${baseConfig.cuidados}
     }
 
     const TITLES = {
+      dashboard: ['Dashboard', 'Visão executiva da saúde da empresa'],
       estoque: ['Estoque & Insumos', 'Matérias-primas e níveis de estoque'],
       produtos: ['Produtos', 'Cadastro de itens e fichas técnicas'],
       producao: ['Produção', 'Registre lotes produzidos e gere etiquetas'],
@@ -2067,7 +2068,7 @@ ${baseConfig.cuidados}
 
     // ---------- Filtro de período compartilhado (Dashboard e Caixa) ----------
     const FILTROS_PERIODO = [['hoje','Hoje'],['7','7 dias'],['30','1 Mês'],['custom','Personalizado']];
-    const PERIODO = { dash: { f: '7', de: '', ate: '' }, caixa: { f: '30', de: '', ate: '' }, relatorios: { f: '30', de: '', ate: '' } };
+    const PERIODO = { dash: { f: '30', de: '', ate: '' }, caixa: { f: '30', de: '', ate: '' }, relatorios: { f: '30', de: '', ate: '' } };
     const isoLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     function periodDaysFiltro(st, minData) {
       const hoje = todayISO(); let ini = hoje, fim = hoje; const f = st.f;
@@ -4121,6 +4122,82 @@ ${baseConfig.cuidados}
       return lista;
     }
 
+
+    // Dashboard executivo: camada analítica, sem alterar dados operacionais.
+    function viewDashboard() {
+      const st = PERIODO.dash || (PERIODO.dash = { f: '30', de: '', ate: '' });
+      const datas = periodDaysFiltro(st, minDataVendas());
+      const inicio = datas[0] || todayISO(), fim = datas[datas.length - 1] || todayISO();
+      const vendas = (DB.vendas || []).filter(v => vendaDia(v) >= inicio && vendaDia(v) <= fim);
+      const faturamento = vendas.reduce((s, v) => s + vendasFaturamento(v), 0);
+      const unidadesVendidas = vendas.reduce((s, v) => s + (v.itens || []).reduce((a, it) => a + Math.max(0, Number(it.qty) || 0), 0), 0);
+      const custosReais = vendas.map(v => v.custoMetodo === 'real' && window.saleCost ? window.saleCost(v) : null);
+      const vendasSemCusto = custosReais.filter(v => !Number.isFinite(v) || v < 0).length;
+      const custoTotal = vendasSemCusto === 0 ? custosReais.reduce((s, v) => s + v, 0) : null;
+      const lucroBruto = custoTotal === null ? null : faturamento - custoTotal;
+      const margemBruta = lucroBruto !== null && faturamento > 0 ? lucroBruto / faturamento * 100 : null;
+      const ticket = vendas.length ? faturamento / vendas.length : 0;
+      const producoes = (DB.producoes || []).filter(p => String(p.dataFabricacao || '').slice(0,10) >= inicio && String(p.dataFabricacao || '').slice(0,10) <= fim);
+      const unidadesProduzidas = producoes.reduce((s, p) => s + Math.max(0, Number(p.quantidade) || 0), 0);
+      const custoLotes = producoes.filter(p => p.custoRealDisponivel === true && Number.isFinite(Number(p.custoTotalReal)));
+      const qtdCustoLotes = custoLotes.reduce((s,p)=>s+Number(p.quantidade||0),0);
+      const custoMedioUn = qtdCustoLotes ? custoLotes.reduce((s,p)=>s+Number(p.custoTotalReal||0),0)/qtdCustoLotes : null;
+      const etiquetasDisponiveis = (DB.producoes || []).reduce((s,p)=>s+(Array.isArray(p.itens)?p.itens.filter(it=>!it.status||it.status==='disponivel').length:0),0);
+      const estoqueValor = (DB.producoes || []).reduce((s,p)=>{
+        if(p.custoRealDisponivel!==true || !Number.isFinite(Number(p.custoUnitarioReal))) return s;
+        const disponiveis=Array.isArray(p.itens)?p.itens.filter(it=>!it.status||it.status==='disponivel').length:0;
+        return s+disponiveis*Number(p.custoUnitarioReal);
+      },0);
+      const perdas = (DB.scanlog || []).filter(l => l.tipo === 'perda' && String(l.data || '').slice(0,10) >= inicio && String(l.data || '').slice(0,10) <= fim).length;
+      const ranking = {};
+      vendas.forEach(v => (v.itens || []).forEach(it => {
+        const p=findProduto(it.produtoId), nome=p?.nome||'Produto não identificado';
+        ranking[nome]=(ranking[nome]||0)+(Number(it.qty)||0);
+      }));
+      const maisVendido=Object.entries(ranking).sort((a,b)=>b[1]-a[1])[0];
+      const qtdDias=Math.max(1,datas.length);
+      const anteriorFim=addDays(inicio,-1), anteriorInicio=addDays(anteriorFim,-(qtdDias-1));
+      const vendasAnteriores=(DB.vendas||[]).filter(v=>vendaDia(v)>=anteriorInicio&&vendaDia(v)<=anteriorFim);
+      const fatAnterior=vendasAnteriores.reduce((s,v)=>s+vendasFaturamento(v),0);
+      const variacao=fatAnterior>0?((faturamento-fatAnterior)/fatAnterior)*100:null;
+      const margemTxt=margemBruta===null?'—':margemBruta.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+      const variacaoTxt=variacao===null?'Sem base comparativa':(variacao>=0?'+':'')+variacao.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% vs. período anterior';
+      const cards=[
+        ['Faturamento',fmtMoney(faturamento),'Receita das vendas registradas'],
+        ['Lucro bruto',custoTotal===null?'—':fmtMoney(lucroBruto),custoTotal===null?(vendasSemCusto+' venda(s) sem custo real confirmado'):'Faturamento menos custo real das vendas'],
+        ['Unidades vendidas',unidadesVendidas.toLocaleString('pt-BR'),'Quantidade comercializada'],
+        ['Unidades produzidas',unidadesProduzidas.toLocaleString('pt-BR'),'Produção registrada no período']
+      ];
+      const cardHtml=cards.map(c=>'<article class="exec-kpi"><span class="exec-kpi-label">'+c[0]+'</span><strong class="exec-kpi-value">'+c[1]+'</strong><small>'+c[2]+'</small></article>').join('');
+      const insumosBaixos=(DB.insumos||[]).filter(i=>Number(i.estoque||0)<=Number(i.estoqueMin||0)).length;
+      const produtosBaixos=(DB.produtos||[]).filter(p=>Number(p.estoque||0)<=Number(p.estoqueMin||0)).length;
+      const alertas=[];
+      if(vendasSemCusto>0) alertas.push(vendasSemCusto+' venda(s) não possuem custo real completo; o lucro bruto foi ocultado para evitar estimativa.');
+      if(insumosBaixos+produtosBaixos>0) alertas.push(insumosBaixos+' insumo(s) e '+produtosBaixos+' produto(s) atingiram o estoque mínimo.');
+      if(!alertas.length) alertas.push('Nenhum alerta gerencial identificado pelos dados disponíveis.');
+      return ''
+        +'<section class="exec-dashboard">'
+        +'<header class="exec-heading"><div><span class="exec-eyebrow">ALMEIDA DOCERIA GOURMET</span><h2>Visão executiva</h2><p>Resumo do desempenho comercial e produtivo.</p></div><div class="exec-period">'+filtroPeriodoHtml('dash')+'</div></header>'
+        +'<div class="exec-kpis">'+cardHtml+'</div>'
+        +'<section class="exec-section"><div class="exec-section-head"><div><h3>Desempenho comercial</h3><p>Resultado das vendas no período selecionado</p></div><span class="exec-period-note">'+variacaoTxt+'</span></div><div class="exec-metrics">'
+        +'<div><span>Ticket médio</span><strong>'+fmtMoney(ticket)+'</strong></div>'
+        +'<div><span>Margem bruta</span><strong>'+margemTxt+'</strong></div>'
+        +'<div><span>Produto mais vendido</span><strong>'+(maisVendido?esc(maisVendido[0]):'—')+'</strong><small>'+(maisVendido?maisVendido[1]+' unidade(s)':'Sem vendas no período')+'</small></div>'
+        +'</div></section>'
+        +'<section class="exec-section"><div class="exec-section-head"><div><h3>Desempenho da produção</h3><p>Volume, custo e perdas de fabricação</p></div></div><div class="exec-metrics">'
+        +'<div><span>Lotes produzidos</span><strong>'+producoes.length.toLocaleString('pt-BR')+'</strong></div>'
+        +'<div><span>Custo real médio por unidade</span><strong>'+(custoMedioUn===null?'—':fmtMoney(custoMedioUn))+'</strong><small>'+custoLotes.length+' lote(s) com custo real disponível</small></div>'
+        +'<div><span>Perdas registradas</span><strong>'+perdas.toLocaleString('pt-BR')+'</strong><small>Registros de perda por bipagem</small></div>'
+        +'</div></section>'
+        +'<section class="exec-section exec-health"><div class="exec-section-head"><div><h3>Saúde operacional</h3><p>Posição atual do estoque e pontos de atenção</p></div></div><div class="exec-metrics">'
+        +'<div><span>Unidades em estoque</span><strong>'+etiquetasDisponiveis.toLocaleString('pt-BR')+'</strong></div>'
+        +'<div><span>Valor estimado do estoque acabado</span><strong>'+fmtMoney(estoqueValor)+'</strong><small>Somente lotes com custo real registrado</small></div>'
+        +'<div><span>Alertas de estoque</span><strong>'+(insumosBaixos+produtosBaixos)+'</strong><small>'+insumosBaixos+' insumo(s) · '+produtosBaixos+' produto(s)</small></div>'
+        +'</div><ul class="exec-alerts">'+alertas.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul></section>'
+        +'<footer class="exec-footnote">Indicadores calculados por consulta. O Dashboard não altera vendas, lotes, estoque ou lançamentos financeiros. O lucro bruto só é exibido quando o custo real de todas as vendas do período está disponível.</footer>'
+        +'</section>';
+    }
+
     function viewRelatorios() {
       const st = PERIODO.relatorios || (PERIODO.relatorios = { f: '30', de: '', ate: '' });
       const secao = window.RELATORIO_SECAO || 'visao';
@@ -4307,6 +4384,7 @@ ${baseConfig.cuidados}
     window.confirmarAjusteEtiquetas = confirmarAjusteEtiquetas;
     window.viewEtiquetas = viewEtiquetas;
     window.viewRelatorios = viewRelatorios;
+    window.viewDashboard = viewDashboard;
     window.viewConfig = viewConfig;
     window.persist = persist;
     window.loadKey = loadKey;
@@ -4327,7 +4405,7 @@ ${baseConfig.cuidados}
     visualizador: ['estoque','produtos','producao','bipagem','etiquetas','relatorios']
   };
   const MODULE_LABELS = {
-    estoque:'Estoque & Insumos', produtos:'Produtos',
+    dashboard:'Dashboard', estoque:'Estoque & Insumos', produtos:'Produtos',
     producao:'Produção', vendas:'Vendas',
     bipagem:'Bipagem', etiquetas:'Etiquetas', relatorios:'Relatórios',
     comissoes:'Comissões / Acertos',
@@ -4630,6 +4708,7 @@ ${baseConfig.cuidados}
 
   // ---------- Navegação protegida ----------
   const ALL_NAV = [
+    {id:'dashboard',label:'Dashboard',icon:window.iconDash || (()=>'')},
     {id:'estoque',label:'Estoque & Insumos',icon:window.iconLayers || (()=>'')},
     {id:'produtos',label:'Produtos',icon:window.iconTag || (()=>'')},
     {id:'producao',label:'Produção',icon:window.iconBox || (()=>'')},
@@ -4668,6 +4747,7 @@ ${baseConfig.cuidados}
       </div>`;};
     const vendas=byId('vendas'),config=byId('config');
     dock.innerHTML=`
+      ${byId('dashboard')?`<button type="button" class="mobile-dock-item ${window.ROUTE==='dashboard'?'active':''}" data-mobile-route="dashboard">${byId('dashboard').icon()}<span>Dashboard</span></button>`:''}
       ${groupButton('operacao',(window.iconBox||(()=>''))())}
       ${vendas?`<button type="button" class="mobile-dock-item ${window.ROUTE==='vendas'?'active':''}" data-mobile-route="vendas">${vendas.icon()}<span>Vendas</span></button>`:''}
       <button type="button" class="mobile-scan-button" data-mobile-scan aria-label="Abrir câmera para bipagem">${(window.iconScan||(()=>''))()}<span>Bipar</span></button>
@@ -4707,6 +4787,7 @@ ${baseConfig.cuidados}
   };
 
   const titles = {
+    dashboard:['Dashboard','Visão executiva da saúde da empresa'],
     estoque:['Estoque & Insumos','Matérias-primas e níveis de estoque'],
     produtos:['Produtos','Consulta de produtos e preços'], producao:['Produção','Lotes produzidos e etiquetas'], vendas:['Vendas','Registre vendas manuais'],
     bipagem:['Bipagem','Saída rápida de itens por QR Code'], etiquetas:['Etiquetas','Gere e reimprima etiquetas'],
@@ -5342,7 +5423,8 @@ ${baseConfig.cuidados}
     document.getElementById('pageTitle').textContent=title[0]; document.getElementById('pageSub').textContent=title[1];
     const c=document.getElementById('content'), actions=document.getElementById('topbarActions'); actions.innerHTML='';
     c.innerHTML='';
-    if(route==='estoque'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalInsumo()">+ Novo Insumo</button>`; c.innerHTML=window.viewEstoque(); }
+    if(route==='dashboard'){ c.innerHTML=window.viewDashboard(); }
+    else if(route==='estoque'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalInsumo()">+ Novo Insumo</button>`; c.innerHTML=window.viewEstoque(); }
     else if(route==='produtos'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalProduto()">+ Novo Produto</button>`; c.innerHTML=window.viewProdutos(); }
     else if(route==='producao'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalProducao()">+ Nova Produção</button>`; c.innerHTML=window.viewProducao(); }
     else if(route==='vendas'){ if(isAdmin()||isSeller()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalVenda()">+ Nova Venda Manual</button>`; c.innerHTML=window.viewVendas(); }
@@ -5789,5 +5871,31 @@ ${baseConfig.cuidados}
   }
 
 </style>
+
+<style id="almeida-executive-dashboard">
+.exec-dashboard{display:flex;flex-direction:column;gap:16px;max-width:1400px;margin:0 auto}
+.exec-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.exec-eyebrow{font-size:10px;letter-spacing:.16em;font-weight:800;color:var(--muted)}
+.exec-heading h2{font-family:var(--font-display,'Fraunces',serif);font-size:clamp(24px,3vw,32px);margin:5px 0 3px;color:var(--text)}
+.exec-heading p,.exec-section-head p{font-size:12px;color:var(--muted);margin:0}
+.exec-period{display:flex;justify-content:flex-end;min-width:220px}
+.exec-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.exec-kpi{display:flex;flex-direction:column;gap:7px;min-width:0;padding:17px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.exec-kpi-label,.exec-metrics span{font-size:11px;color:var(--muted)}
+.exec-kpi-value{font-size:clamp(21px,2.4vw,29px);line-height:1.15;overflow-wrap:anywhere;color:var(--text);font-weight:750}
+.exec-kpi small,.exec-metrics small{font-size:10px;line-height:1.4;color:var(--muted)}
+.exec-section{border:1px solid var(--line);border-radius:13px;background:var(--surface);padding:17px}
+.exec-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.exec-section-head h3{font-size:15px;margin:0 0 4px;color:var(--text)}
+.exec-period-note{font-size:10px;color:var(--muted);padding:5px 8px;border-radius:20px;background:var(--surface-2,var(--bg))}
+.exec-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.exec-metrics>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px 12px;border-radius:9px;background:var(--surface-2,var(--bg))}
+.exec-metrics strong{font-size:18px;line-height:1.25;overflow-wrap:anywhere;color:var(--text)}
+.exec-alerts{margin:13px 0 0;padding-left:19px;color:var(--muted);font-size:11px;line-height:1.6}
+.exec-footnote{font-size:10px;line-height:1.5;color:var(--muted);padding:0 2px}
+@media(max-width:900px){.exec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.exec-dashboard{gap:11px}.exec-heading{gap:10px}.exec-heading h2{font-size:24px}.exec-period{width:100%;min-width:0;justify-content:flex-start}.exec-period .pill-tabs{margin-left:0!important;max-width:100%;overflow-x:auto}.exec-kpis{gap:8px}.exec-kpi{padding:12px}.exec-kpi-value{font-size:20px}.exec-kpi small{font-size:9px}.exec-section{padding:13px}.exec-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.exec-metrics>div:last-child:nth-child(odd){grid-column:1/-1}.exec-metrics strong{font-size:16px}}
+</style>
+
 </body>
 </html>
