@@ -1847,12 +1847,15 @@ ${baseConfig.cuidados}
       return custoInsumosPorUnidadeLocal(findProduto(produtoId));
     };
 
-    const UNIDADES_INTEIRAS_INSUMO = new Set(['un', 'folha', 'pacote']);
-    function insumoUsaQuantidadeInteira(insumo) {
-      return UNIDADES_INTEIRAS_INSUMO.has(String(insumo && insumo.unidade || 'un').toLowerCase());
-    }
+    // Todas as unidades de insumo aceitam frações (ex.: 0,5 un de creme de leite).
+    // Normaliza ruídos de ponto flutuante sem transformar quantidades reais em inteiras.
+    function insumoUsaQuantidadeInteira() { return false; }
     function arredondarQuantidadeInsumo(valor) {
-      const n = Number(valor); return Number.isFinite(n) ? Number(n.toFixed(4)) : 0;
+      const n = Number(valor);
+      if (!Number.isFinite(n)) return 0;
+      const inteiro = Math.round(n);
+      if (Math.abs(n - inteiro) <= 0.000001) return inteiro;
+      return Number(n.toFixed(4));
     }
     function validarFichaTecnicaInsumos(receita, nomeProduto = 'este produto') {
       for (const item of (receita || [])) {
@@ -1860,8 +1863,6 @@ ${baseConfig.cuidados}
         if (!item.insumoId || !(qtd > 0)) continue;
         const ins = findInsumo(item.insumoId);
         if (!ins) return 'Há um insumo ausente na ficha técnica de ' + nomeProduto + '.';
-        if (insumoUsaQuantidadeInteira(ins) && !Number.isInteger(qtd))
-          return 'O insumo "' + ins.nome + '" usa ' + ins.unidade + ' e exige quantidade inteira. Para consumir parte de embalagem/folha, use g, kg, ml, l ou cm² e ajuste estoque e ficha técnica para a mesma medida.';
       }
       return '';
     }
@@ -1873,8 +1874,6 @@ ${baseConfig.cuidados}
         const ins = findInsumo(r.insumoId), qtd = Number(r.qtd);
         if (!ins) return 'Há um insumo ausente na ficha técnica de ' + produto.nome + '.';
         if (!Number.isFinite(qtd) || qtd <= 0) return 'Há uma quantidade inválida na ficha técnica de ' + produto.nome + '.';
-        if (insumoUsaQuantidadeInteira(ins) && !Number.isInteger(qtd))
-          return 'O insumo "' + ins.nome + '" exige quantidade inteira na ficha técnica.';
         const disponivel = Number(ins.estoque) || 0;
         if (qtd > disponivel + 0.0000001)
           return 'Estoque insuficiente de ' + ins.nome + ': precisa de ' + qtd.toLocaleString('pt-BR') + ' ' + ins.unidade + ', disponível ' + disponivel.toLocaleString('pt-BR') + ' ' + ins.unidade + '. A produção consome uma receita completa.';
@@ -2417,7 +2416,7 @@ ${baseConfig.cuidados}
                     <option value="ml" ${ins.unidade === 'ml' ? 'selected' : ''}>Mililitro (ml)</option>
                     <option value="cm2" ${ins.unidade === 'cm2' ? 'selected' : ''}>Centímetro quadrado (cm²)</option>
                   </select>
-                  <p class="hint">Itens contáveis usam unidades inteiras (un, folha, pacote). Para partes de embalagens ou folhas, use g, kg, ml, l ou cm². Estoque, custo e ficha técnica devem usar a mesma medida.</p>
+                  <p class="hint">Todas as unidades aceitam quantidades fracionadas. Ex.: 0,5 un (meia embalagem). Mantenha estoque, custo unitário e ficha técnica na mesma unidade de medida.</p>
                 </div>
                 <div class="field">
                   <label>Custo Unitário (R$ por unidade selecionada)</label>
@@ -2427,11 +2426,11 @@ ${baseConfig.cuidados}
               <div class="field-row">
                 <div class="field">
                   <label>Estoque Atual</label>
-                  <input type="number" step="${insumoUsaQuantidadeInteira(ins) ? '1' : '0.0001'}" id="insEstoque" class="input" value="${ins.estoque}">
+                  <input type="number" min="0" step="0.0001" id="insEstoque" class="input" value="${ins.estoque}">
                 </div>
                 <div class="field">
                   <label>Estoque Mínimo</label>
-                  <input type="number" step="${insumoUsaQuantidadeInteira(ins) ? '1' : '0.0001'}" id="insEstoqueMin" class="input" value="${ins.estoqueMin}">
+                  <input type="number" min="0" step="0.0001" id="insEstoqueMin" class="input" value="${ins.estoqueMin}">
                 </div>
               </div>
             </div>
@@ -2458,8 +2457,6 @@ ${baseConfig.cuidados}
       if (!Number.isFinite(estoque) || estoque < 0) return toast('O estoque atual não pode ser negativo.', 'err');
       if (!Number.isFinite(estoqueMin) || estoqueMin < 0) return toast('O estoque mínimo não pode ser negativo.', 'err');
       const unidade = document.getElementById('insUnidade').value;
-      if (UNIDADES_INTEIRAS_INSUMO.has(unidade) && (!Number.isInteger(estoque) || !Number.isInteger(estoqueMin)))
-        return toast('Este insumo usa unidade inteira. Informe estoque atual e mínimo em números inteiros. Se houver embalagem parcialmente utilizada, cadastre o conteúdo em g, kg, ml, l ou cm² e ajuste a ficha técnica.', 'err');
       const ins = { id: id || uid(), nome, unidade, custo, estoque: arredondarQuantidadeInsumo(estoque), estoqueMin: arredondarQuantidadeInsumo(estoqueMin) };
       if (id) {
         const idx = DB.insumos.findIndex(i => i.id === id);
@@ -2657,7 +2654,7 @@ ${baseConfig.cuidados}
             <option value="">Selecione Insumo...</option>
             ${DB.insumos.map(i => `<option value="${esc(i.id)}" ${i.id === r.insumoId ? 'selected' : ''}>${esc(i.nome)} (${esc(i.unidade)})</option>`).join('')}
           </select>
-          <input type="number" min="0" step="${insumoUsaQuantidadeInteira(findInsumo(r.insumoId)) ? '1' : '0.0001'}" placeholder="Quantidade" aria-label="Quantidade do insumo" class="input" value="${esc(r.qtd ?? 0)}" oninput="window.__recipeDraft[${index}].qtd = this.value === '' ? '' : Number(this.value)">
+          <input type="number" min="0" step="0.0001" placeholder="Quantidade" aria-label="Quantidade do insumo" class="input" value="${esc(r.qtd ?? 0)}" oninput="window.__recipeDraft[${index}].qtd = this.value === '' ? '' : Number(this.value)">
           <button type="button" class="icon-btn btn-delete-icon" title="Remover ingrediente da receita" aria-label="Remover ingrediente da receita" onclick="window.__recipeDraft.splice(${index},1); renderRecipeRows();">${iconeExcluirO5()}</button>
         </div>
       `).join('');
