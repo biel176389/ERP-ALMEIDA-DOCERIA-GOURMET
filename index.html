@@ -4400,7 +4400,7 @@ ${baseConfig.cuidados}
   const ROLES = Object.freeze({ ADMIN:'admin', VENDEDOR:'vendedor', VISUALIZADOR:'visualizador' });
   const ROLE_LABELS = { admin:'Administrador', vendedor:'Vendedor', visualizador:'Visualizador' };
   const ROLE_ROUTES = {
-    admin: ['estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
+    admin: ['dashboard','estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
     vendedor: ['produtos','vendas','bipagem','comissoes'],
     visualizador: ['estoque','produtos','producao','bipagem','etiquetas','relatorios']
   };
@@ -4787,6 +4787,7 @@ ${baseConfig.cuidados}
   };
 
   const titles = {
+    dashboard:['Dashboard','Visão executiva da saúde da empresa'],
     dashboard:['Dashboard','Visão executiva da saúde da empresa'],
     estoque:['Estoque & Insumos','Matérias-primas e níveis de estoque'],
     produtos:['Produtos','Consulta de produtos e preços'], producao:['Produção','Lotes produzidos e etiquetas'], vendas:['Vendas','Registre vendas manuais'],
