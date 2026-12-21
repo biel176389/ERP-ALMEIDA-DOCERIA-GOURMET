@@ -128,9 +128,9 @@ onAuthStateChanged(auth, async (user) => {
       window.currentUserRole = allowedRoles.includes(roleNormalizado) ? roleNormalizado : 'visualizador';
       window.currentUserComissao = Number(userData.comissaoPorcentagem ?? 20);
       const modulosBase = {
-        admin: ['dashboard','estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
+        admin: ['estoque','produtos','producao','vendas','bipagem','etiquetas','relatorios','comissoes','config'],
         vendedor: ['produtos','vendas','bipagem','comissoes'],
-        visualizador: ['dashboard','estoque','produtos','producao','bipagem','etiquetas','relatorios']
+        visualizador: ['estoque','produtos','producao','bipagem','etiquetas','relatorios']
       };
       const permitidosPeloPerfil = modulosBase[window.currentUserRole] || modulosBase.vendedor;
       window.currentUserModules = window.currentUserRole === 'admin'
@@ -1941,7 +1941,7 @@ ${baseConfig.cuidados}
       });
     }
 
-    let ROUTE = window.ROUTE = 'dashboard';
+    let ROUTE = window.ROUTE = 'estoque';
     let SALE_CART = [];
     let BIPAGEM_TIPO = 'venda';
     let html5QrScannerBip = null;
@@ -1951,7 +1951,6 @@ ${baseConfig.cuidados}
     let ultimoScanTempo = 0;
 
     const NAV_ITEMS = [
-      { id: 'dashboard', label: 'Painel', icon: iconDash },
       { id: 'estoque', label: 'Estoque & Insumos', icon: iconLayers },
       { id: 'produtos', label: 'Produtos', icon: iconTag },
       { id: 'producao', label: 'Produção', icon: iconBox },
@@ -2009,7 +2008,6 @@ ${baseConfig.cuidados}
     }
 
     const TITLES = {
-      dashboard: ['Painel', 'Visão geral do seu negócio'],
       estoque: ['Estoque & Insumos', 'Matérias-primas e níveis de estoque'],
       produtos: ['Produtos', 'Cadastro de itens e fichas técnicas'],
       producao: ['Produção', 'Registre lotes produzidos e gere etiquetas'],
@@ -2023,18 +2021,14 @@ ${baseConfig.cuidados}
 
     window.render = function() {
       renderNav();
-      const [title, sub] = TITLES[ROUTE] || TITLES.dashboard;
+      const [title, sub] = TITLES[ROUTE] || TITLES.estoque;
       document.getElementById('pageTitle').textContent = title;
       document.getElementById('pageSub').textContent = sub;
       const c = document.getElementById('content');
       const actions = document.getElementById('topbarActions');
       actions.innerHTML = '';
 
-      if (ROUTE === 'dashboard') {
-        c.innerHTML = viewDashboard();
-        renderDashCharts();
-      } 
-      else if (ROUTE === 'estoque') {
+      if (ROUTE === 'estoque') {
         actions.innerHTML = `<button class="btn btn-primary" onclick="modalInsumo()">+ Novo Insumo</button>`;
         c.innerHTML = viewEstoque();
       }
@@ -2109,239 +2103,9 @@ ${baseConfig.cuidados}
     };
     window.setPeriodoData = function (key, campo, v) { PERIODO[key][campo] = v; window.render(); };
 
-    function viewDashboard() {
-      const hoje = todayISO();
-      const mesRef = hoje.slice(0, 7);
-      const vendasMes = DB.vendas.filter(v => vendaDia(v).slice(0, 7) === mesRef);
-      const faturamentoMes = vendasMes.reduce((s, v) => s + vendasFaturamento(v), 0);
-      const custosMesLista = vendasMes.map(v => vendaCusto(v));
-      const custosMesCompletos = custosMesLista.every(v => Number.isFinite(v));
-      const vendasSemCustoMes = custosMesLista.filter(v => !Number.isFinite(v)).length;
-      const custoMes = custosMesLista.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
-      const comissaoMes = vendasMes.reduce((s, v) => s + (window.saleCommission ? window.saleCommission(v) : 0), 0);
-      const lucroMes = custosMesCompletos ? faturamentoMes - custoMes - comissaoMes : null;
-      const vendasHoje = DB.vendas.filter(v => vendaDia(v) === hoje);
-      const itensHoje = vendasHoje.reduce((s, v) => s + (Array.isArray(v.itens) ? v.itens : []).reduce((a, i) => a + (Number(i && i.qty) || 0), 0), 0);
-      const lowInsumos = DB.insumos.filter(insumoLowStock).length;
-      const lowProdutos = DB.produtos.filter(produtoLowStock).length;
-      const alertas = lowInsumos + lowProdutos;
-
-      const days = periodDaysFiltro(PERIODO.dash, minDataVendas());
-      const lblPer = periodoLabel(PERIODO.dash, days);
-      const dayLabels = days.map(d => fmtDate(d).slice(0, 5));
-      const vendasPorDia = days.map(d => DB.vendas.filter(v => vendaDia(v) === d));
-      const dayTotals = vendasPorDia.map(lista => lista.reduce((s, v) => s + vendasFaturamento(v), 0));
-      const dayCustosLista = vendasPorDia.map(lista => lista.map(v => vendaCusto(v)));
-      const dayCustosCompletos = dayCustosLista.map(lista => lista.every(v => Number.isFinite(v)));
-      const dayCustos = dayCustosLista.map(lista => lista.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0));
-      const dayComissoes = vendasPorDia.map(lista => lista.reduce((s, v) => s + (window.saleCommission ? window.saleCommission(v) : 0), 0));
-      const dayLucros = dayTotals.map((t, i) => dayCustosCompletos[i] ? t - dayCustos[i] - dayComissoes[i] : null);
-      const dayTicket = vendasPorDia.map((lista, i) => lista.length ? dayTotals[i] / lista.length : 0);
-      const dayMargem = dayTotals.map((t, i) => t > 0 && Number.isFinite(dayLucros[i]) ? (dayLucros[i] / t) * 100 : null);
-      const temVendasPeriodo = true; // Mantém os gráficos visíveis também antes da primeira venda.
-
-      const vendasPeriodoFlat = vendasPorDia.flat();
-      const vendasBipagem = vendasPeriodoFlat.filter(v => v.origem === 'bipagem').length;
-      const vendasManual = vendasPeriodoFlat.length - vendasBipagem;
-      const porProduto = {};
-      vendasPeriodoFlat.forEach(v => (v.itens || []).forEach(it => { porProduto[it.produtoId] = (porProduto[it.produtoId] || 0) + (Number(it.qty) || 0); }));
-      const topProdutos = Object.entries(porProduto).sort((a, b) => b[1] - a[1]).slice(0, 5)
-        .map(([id, qty]) => ({ nome: (findProduto(id) || {}).nome || '—', qty }));
-      if (!topProdutos.length) topProdutos.push({ nome: 'Sem vendas', qty: 0 });
-
-      window.__dash = { dayLabels, dayTotals, dayCustos, dayLucros, dayTicket, dayMargem, topProdutos, vendasManual, vendasBipagem };
-
-      return `
-        <section class="dashboard dashboard-v2">
-          <header class="dashboard-heading">
-            <div><span class="dashboard-heading-kicker">ALMEIDA DOCERIA GOURMET</span><h2>Painel de gestão</h2><p>Acompanhe os principais indicadores do seu negócio.</p></div>
-            <div class="dashboard-heading-date"><span class="dashboard-heading-dot"></span><span>${fmtDate(hoje)}</span></div>
-          </header>
-
-          <div class="dashboard-kpis dashboard-kpis-v2">
-            <article class="dashboard-kpi dashboard-kpi-v2 dashboard-kpi-primary">
-              <div class="dashboard-kpi-top"><span class="dashboard-kpi-label">Vendas no mês</span><span class="dashboard-kpi-icon">R$</span></div>
-              <div class="dashboard-kpi-value">${fmtMoney(faturamentoMes)}</div>
-              <div class="dashboard-kpi-foot">${vendasMes.length} venda(s) registradas</div>
-            </article>
-            <article class="dashboard-kpi dashboard-kpi-v2">
-              <div class="dashboard-kpi-top"><span class="dashboard-kpi-label">Resultado parcial</span><span class="dashboard-kpi-icon">↗</span></div>
-              <div class="dashboard-kpi-value">${lucroMes === null ? "—" : fmtMoney(lucroMes)}</div>
-              <div class="dashboard-kpi-foot">${custosMesCompletos ? "Após insumos e comissões" : vendasSemCustoMes + " venda(s) sem custo completo"}</div>
-            </article>
-            <article class="dashboard-kpi dashboard-kpi-v2">
-              <div class="dashboard-kpi-top"><span class="dashboard-kpi-label">Ticket médio</span><span class="dashboard-kpi-icon">◇</span></div>
-              <div class="dashboard-kpi-value">${vendasMes.length ? fmtMoney(faturamentoMes / vendasMes.length) : fmtMoney(0)}</div>
-              <div class="dashboard-kpi-foot">Valor médio por venda no mês</div>
-            </article>
-            <article class="dashboard-kpi dashboard-kpi-v2 ${alertas ? "dashboard-kpi-alert" : ""}">
-              <div class="dashboard-kpi-top"><span class="dashboard-kpi-label">Estoque em atenção</span><span class="dashboard-kpi-icon">!</span></div>
-              <div class="dashboard-kpi-value">${alertas}</div>
-              <div class="dashboard-kpi-foot">${lowProdutos} produto(s) · ${lowInsumos} insumo(s)</div>
-            </article>
-          </div>
-
-          <div class="dashboard-content-grid">
-            <article class="card dashboard-panel dashboard-panel-main dashboard-panel-v2">
-              <div class="dashboard-panel-head"><div><span class="dashboard-panel-kicker">DESEMPENHO</span><h3>Faturamento</h3><p>Receita registrada em ${lblPer}</p></div>${filtroPeriodoHtml("dash")}</div>
-              <div class="chart-wrap dashboard-chart-tall">${temVendasPeriodo ? '<canvas id="chartFat"></canvas>' : emptyBlock("Sem vendas no período", "Registre vendas para acompanhar o faturamento.")}</div>
-            </article>
-            <article class="card dashboard-panel dashboard-panel-products dashboard-panel-v2">
-              <div class="dashboard-panel-head"><div><span class="dashboard-panel-kicker">PREFERÊNCIAS</span><h3>Mais vendidos</h3><p>Produtos em destaque</p></div></div>
-              <div class="chart-wrap dashboard-chart-tall">${topProdutos.length ? '<canvas id="chartTop"></canvas>' : emptyBlock("Sem vendas ainda", "O ranking aparecerá quando houver vendas.")}</div>
-            </article>
-          </div>
-
-          <details class="dashboard-more" open>
-            <summary><span><b>Análises complementares</b><small>Custos, margem, ticket médio e origem das vendas</small></span><span class="dashboard-more-toggle">＋</span></summary>
-            <div class="dashboard-extra-grid">
-              <article class="card dashboard-panel dashboard-panel-v2">
-                <div class="dashboard-panel-head"><div><h3>Faturamento x custos</h3><p>Comparativo diário · ${lblPer}</p></div></div>
-                <div class="chart-wrap">${temVendasPeriodo ? '<canvas id="chartFCL"></canvas>' : emptyBlock("Sem dados no período", "Registre vendas para visualizar o comparativo.")}</div>
-              </article>
-              <article class="card dashboard-panel dashboard-panel-v2">
-                <div class="dashboard-panel-head"><div><h3>Margem parcial</h3><p>Após insumos e comissões · ${lblPer}</p></div></div>
-                <div class="chart-wrap">${temVendasPeriodo ? '<canvas id="chartMargem"></canvas>' : emptyBlock("Sem dados no período", "A margem será calculada com as vendas.")}</div>
-              </article>
-              <article class="card dashboard-panel dashboard-panel-v2">
-                <div class="dashboard-panel-head"><div><h3>Ticket médio</h3><p>Valor médio por venda · ${lblPer}</p></div></div>
-                <div class="chart-wrap">${temVendasPeriodo ? '<canvas id="chartTicket"></canvas>' : emptyBlock("Sem dados no período", "O ticket médio aparecerá após as vendas.")}</div>
-              </article>
-              <article class="card dashboard-panel dashboard-panel-v2">
-                <div class="dashboard-panel-head"><div><h3>Origem das vendas</h3><p>Manual x bipagem · ${lblPer}</p></div></div>
-                <div class="chart-wrap dashboard-chart-origin">${(vendasManual + vendasBipagem) ? '<canvas id="chartOrigem"></canvas>' : emptyBlock("Sem vendas no período", "Registre vendas manuais ou por bipagem.")}</div>
-              </article>
-            </div>
-          </details>
-          <div class="dashboard-cost-note">* O resultado é parcial: considera custos conhecidos de insumos e comissões, sem incluir as demais despesas. ${itensHoje} item(ns) vendidos hoje.</div>
-        </section>
-      `;
-    }
-
-    function emptyBlock(title, text) {
-      return `<div class="empty" style="height:100%;display:flex;flex-direction:column;justify-content:center;"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`;
-    }
-
     let dashChartInstances = {};
     function destroyDashChart(key) {
       if (dashChartInstances[key]) { dashChartInstances[key].destroy(); dashChartInstances[key] = null; }
-    }
-
-    function renderDashCharts() {
-      const dash = window.__dash;
-      if (!dash) return;
-      if (typeof Chart === 'undefined') {
-        const renderSvg = (id, title, labels, values, color, horizontal=false) => {
-          const canvas=document.getElementById(id); if(!canvas) return;
-          const width=720, height=260, left=horizontal?170:40, right=14, top=14, bottom=36;
-          const plotW=width-left-right, plotH=height-top-bottom;
-          const nums=values.map(v=>Number.isFinite(Number(v))?Number(v):null);
-          const max=Math.max(1,...nums.filter(v=>v!==null)), min=Math.min(0,...nums.filter(v=>v!==null)), span=Math.max(1,max-min);
-          let shapes='';
-          if(horizontal){
-            const row=plotH/Math.max(1,labels.length);
-            labels.forEach((label,i)=>{const value=nums[i]||0,y=top+i*row+row*.18,bw=Math.max(1,plotW*value/max);
-              shapes+='<text x="'+(left-8)+'" y="'+(y+row*.52)+'" text-anchor="end" fill="currentColor" font-size="10">'+esc(String(label).slice(0,24))+'</text><rect x="'+left+'" y="'+y+'" width="'+bw+'" height="'+(row*.58)+'" rx="5" fill="'+color+'"/><text x="'+(left+bw+5)+'" y="'+(y+row*.52)+'" fill="currentColor" font-size="10">'+value+'</text>';});
-          }else{
-            for(let g=0;g<=3;g++){const y=top+plotH*g/3;shapes+='<line x1="'+left+'" y1="'+y+'" x2="'+(left+plotW)+'" y2="'+y+'" stroke="currentColor" opacity=".12"/>';}
-            let path='',open=false;
-            nums.forEach((value,i)=>{if(value===null){open=false;return;}const x=left+(nums.length<2?plotW/2:i*plotW/(nums.length-1)),y=top+plotH-((value-min)/span)*plotH;path+=(open?' L':'M')+x.toFixed(1)+' '+y.toFixed(1);open=true;shapes+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+color+'"/>';});
-            shapes+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
-            const stride=Math.max(1,Math.ceil(labels.length/7));labels.forEach((label,i)=>{if(i%stride===0){const x=left+(labels.length<2?plotW/2:i*plotW/(labels.length-1));shapes+='<text x="'+x+'" y="'+(height-12)+'" text-anchor="middle" fill="currentColor" font-size="10">'+esc(String(label))+'</text>';}})
-          }
-          canvas.outerHTML='<svg id="'+id+'" class="chart-fallback" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(title)+'" xmlns="http://www.w3.org/2000/svg"><title>'+esc(title)+'</title>'+shapes+'</svg>';
-        };
-        renderSvg('chartFat','Faturamento por dia',dash.dayLabels,dash.dayTotals,'#8B5A3C');
-        renderSvg('chartTop','Produtos mais vendidos',dash.topProdutos.map(p=>p.nome),dash.topProdutos.map(p=>p.qty),'#C29A6B',true);
-        const cmp=document.getElementById('chartFCL');
-        if(cmp){
-          const w=720,h=260,left=42,right=12,top=14,bottom=36,pw=w-left-right,ph=h-top-bottom;
-          const series=[{label:'Faturamento',values:dash.dayTotals,color:'#C29A6B'},{label:'Custos',values:dash.dayCustos.map(v=>-v),color:'#B25E4A'},{label:'Resultado',values:dash.dayLucros,color:'#5E8C6D'}];
-          const finite=series.flatMap(s=>s.values).filter(v=>Number.isFinite(Number(v))).map(Number),max=Math.max(1,...finite),min=Math.min(0,...finite),span=Math.max(1,max-min);
-          let shapes='';
-          for(let g=0;g<=3;g++){const y=top+ph*g/3;shapes+='<line x1="'+left+'" y1="'+y+'" x2="'+(left+pw)+'" y2="'+y+'" stroke="currentColor" opacity=".12"/>';}
-          series.forEach(s=>{let path='',open=false;s.values.forEach((raw,i)=>{const v=Number.isFinite(Number(raw))?Number(raw):null;if(v===null){open=false;return;}const x=left+(s.values.length<2?pw/2:i*pw/(s.values.length-1)),y=top+ph-((v-min)/span)*ph;path+=(open?' L':'M')+x.toFixed(1)+' '+y.toFixed(1);open=true;});shapes+='<path d="'+path+'" fill="none" stroke="'+s.color+'" stroke-width="2.2"/>';});
-          const stride=Math.max(1,Math.ceil(dash.dayLabels.length/7));dash.dayLabels.forEach((label,i)=>{if(i%stride===0){const x=left+(dash.dayLabels.length<2?pw/2:i*pw/(dash.dayLabels.length-1));shapes+='<text x="'+x+'" y="'+(h-24)+'" text-anchor="middle" fill="currentColor" font-size="10">'+esc(String(label))+'</text>';}});series.forEach((s,i)=>{shapes+='<circle cx="'+(210+i*125)+'" cy="'+(h-8)+'" r="4" fill="'+s.color+'"/><text x="'+(219+i*125)+'" y="'+(h-4)+'" fill="currentColor" font-size="10">'+s.label+'</text>';});
-          cmp.outerHTML='<svg id="chartFCL" class="chart-fallback" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Faturamento, custos e resultado por dia" xmlns="http://www.w3.org/2000/svg"><title>Faturamento, custos e resultado por dia</title>'+shapes+'</svg>';
-        }
-        renderSvg('chartMargem','Margem diária',dash.dayLabels,dash.dayMargem,'#5E8C6D');
-        renderSvg('chartTicket','Ticket médio diário',dash.dayLabels,dash.dayTicket,'#8B5A3C');
-        renderSvg('chartOrigem','Origem das vendas',['Manual','Bipagem'],[dash.vendasManual,dash.vendasBipagem],'#B25E4A',true);
-        return;
-      }
-      const fatCanvas = document.getElementById('chartFat');
-      if (fatCanvas) {
-        destroyDashChart('fat');
-        dashChartInstances.fat = new Chart(fatCanvas, {
-          type: 'line',
-          data: { labels: dash.dayLabels, datasets: [{ data: dash.dayTotals, borderColor: '#8B5A3C', backgroundColor: 'rgba(139, 90, 60, .08)', fill: true, tension: .35, pointRadius: 2 }] },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => 'R$ ' + v } } } }
-        });
-      }
-
-      const topCanvas = document.getElementById('chartTop');
-      if (topCanvas) {
-        destroyDashChart('top');
-        dashChartInstances.top = new Chart(topCanvas, {
-          type: 'bar',
-          data: { labels: dash.topProdutos.map(p => p.nome), datasets: [{ data: dash.topProdutos.map(p => p.qty), backgroundColor: '#C29A6B', borderRadius: 6 }] },
-          options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { stepSize: 1 } } } }
-        });
-      }
-
-      const fclCanvas = document.getElementById('chartFCL');
-      if (fclCanvas) {
-        destroyDashChart('fcl');
-        dashChartInstances.fcl = new Chart(fclCanvas, {
-          type: 'bar',
-          data: {
-            labels: dash.dayLabels,
-            datasets: [
-              { label: 'Faturamento', data: dash.dayTotals, backgroundColor: '#C29A6B', borderRadius: 4 },
-              { label: 'Custo de insumos (conhecido)', data: dash.dayCustos, backgroundColor: '#B25E4A', borderRadius: 4 },
-              { label: 'Resultado parcial', data: dash.dayLucros, backgroundColor: '#5E8C6D', borderRadius: 4 }
-            ]
-          },
-          options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
-            scales: { y: { ticks: { callback: v => 'R$ ' + v } } }
-          }
-        });
-      }
-
-      const margemCanvas = document.getElementById('chartMargem');
-      if (margemCanvas) {
-        destroyDashChart('margem');
-        dashChartInstances.margem = new Chart(margemCanvas, {
-          type: 'line',
-          data: { labels: dash.dayLabels, datasets: [{ data: dash.dayMargem.map(v => Number.isFinite(v) ? Number(v.toFixed(1)) : null), borderColor: '#5E8C6D', backgroundColor: 'rgba(94, 140, 109, .1)', fill: true, tension: .35, pointRadius: 2 }] },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + '%' } } } }
-        });
-      }
-
-      const ticketCanvas = document.getElementById('chartTicket');
-      if (ticketCanvas) {
-        destroyDashChart('ticket');
-        dashChartInstances.ticket = new Chart(ticketCanvas, {
-          type: 'line',
-          data: { labels: dash.dayLabels, datasets: [{ data: dash.dayTicket, borderColor: '#8B5A3C', backgroundColor: 'rgba(139, 90, 60, .08)', fill: true, tension: .35, pointRadius: 2, borderDash: [4, 3] }] },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => 'R$ ' + v } } } }
-        });
-      }
-
-      const origemCanvas = document.getElementById('chartOrigem');
-      if (origemCanvas) {
-        destroyDashChart('origem');
-        dashChartInstances.origem = new Chart(origemCanvas, {
-          type: 'doughnut',
-          data: {
-            labels: ['Venda manual', 'Bipagem'],
-            datasets: [{ data: [dash.vendasManual, dash.vendasBipagem], backgroundColor: ['#C29A6B', '#8B5A3C'] }]
-          },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
-        });
-      }
     }
 
     function iconeExcluirO5() {
@@ -4529,7 +4293,6 @@ ${baseConfig.cuidados}
     window.modalCaixa = modalCaixa;
     window.salvarCaixa = salvarCaixa;
     window.deletarCaixa = deletarCaixa;
-    window.viewDashboard = viewDashboard;
     window.viewProdutos = viewProdutos;
     window.viewEstoque = viewEstoque;
     window.viewVendas = viewVendas;
@@ -4564,7 +4327,7 @@ ${baseConfig.cuidados}
     visualizador: ['dashboard','estoque','produtos','producao','bipagem','etiquetas','relatorios']
   };
   const MODULE_LABELS = {
-    dashboard:'Painel', estoque:'Estoque & Insumos', produtos:'Produtos',
+    estoque:'Estoque & Insumos', produtos:'Produtos',
     producao:'Produção', vendas:'Vendas',
     bipagem:'Bipagem', etiquetas:'Etiquetas', relatorios:'Relatórios',
     comissoes:'Comissões / Acertos',
@@ -4867,7 +4630,6 @@ ${baseConfig.cuidados}
 
   // ---------- Navegação protegida ----------
   const ALL_NAV = [
-    {id:'dashboard',label:'Painel',icon:window.iconDash || (()=>'')},
     {id:'estoque',label:'Estoque & Insumos',icon:window.iconLayers || (()=>'')},
     {id:'produtos',label:'Produtos',icon:window.iconTag || (()=>'')},
     {id:'producao',label:'Produção',icon:window.iconBox || (()=>'')},
@@ -4904,9 +4666,8 @@ ${baseConfig.cuidados}
         <button type="button" class="mobile-dock-item ${active?'active':''}" data-mobile-group="${key}" aria-expanded="${mobileGroupOpen===key}">${icon}<span>${g.label}</span><i></i></button>
         <div class="mobile-dock-popover">${visible.map(x=>`<button type="button" class="mobile-dock-subitem ${window.ROUTE===x.id?'active':''}" data-mobile-route="${x.id}">${x.icon()}<span>${x.label}</span></button>`).join('')}</div>
       </div>`;};
-    const painel=byId('dashboard'),vendas=byId('vendas'),config=byId('config');
+    const vendas=byId('vendas'),config=byId('config');
     dock.innerHTML=`
-      ${painel?`<button type="button" class="mobile-dock-item ${window.ROUTE==='dashboard'?'active':''}" data-mobile-route="dashboard">${painel.icon()}<span>Painel</span></button>`:''}
       ${groupButton('operacao',(window.iconBox||(()=>''))())}
       ${vendas?`<button type="button" class="mobile-dock-item ${window.ROUTE==='vendas'?'active':''}" data-mobile-route="vendas">${vendas.icon()}<span>Vendas</span></button>`:''}
       <button type="button" class="mobile-scan-button" data-mobile-scan aria-label="Abrir câmera para bipagem">${(window.iconScan||(()=>''))()}<span>Bipar</span></button>
@@ -4946,7 +4707,7 @@ ${baseConfig.cuidados}
   };
 
   const titles = {
-    dashboard:['Painel','Visão operacional do negócio'], estoque:['Estoque & Insumos','Matérias-primas e níveis de estoque'],
+    estoque:['Estoque & Insumos','Matérias-primas e níveis de estoque'],
     produtos:['Produtos','Consulta de produtos e preços'], producao:['Produção','Lotes produzidos e etiquetas'], vendas:['Vendas','Registre vendas manuais'],
     bipagem:['Bipagem','Saída rápida de itens por QR Code'], etiquetas:['Etiquetas','Gere e reimprima etiquetas'],
     relatorios:['Relatórios','Indicadores e desempenho'], comissoes:['Comissões / Acertos','Transparência de ganhos e prestações de contas'],
@@ -4990,25 +4751,6 @@ ${baseConfig.cuidados}
   window.salvarProduto=function(id){ if(!isAdmin()) return toast('Apenas o administrador pode alterar produtos.','err'); return salvarProdutoOriginal(id); };
   const deletarProdutoOriginal=window.deletarProduto;
   window.deletarProduto=function(id){ if(!isAdmin()) return toast('Apenas o administrador pode excluir produtos.','err'); return deletarProdutoOriginal(id); };
-
-  // ---------- Dashboard seguro para visualizador ----------
-  const viewDashboardOriginal = window.viewDashboard;
-  window.viewDashboard = function(){
-    if(!isViewer()) return viewDashboardOriginal ? viewDashboardOriginal() : '';
-    const hoje=todayISO();
-    const vendasHoje=(DB.vendas||[]).filter(v=>String(v.data||'').slice(0,10)===hoje);
-    const itensHoje=vendasHoje.reduce((s,v)=>s+(v.itens||[]).reduce((a,i)=>a+(Number(i.qty)||0),0),0);
-    const produtosAtivos=(DB.produtos||[]).length;
-    const estoqueBaixo=(DB.produtos||[]).filter(produtoLowStock).length;
-    const lotesHoje=(DB.producoes||[]).filter(p=>p.dataFabricacao===hoje).length;
-    return `<div class="grid grid-4">
-      <div class="card stat"><div class="label">Vendas hoje</div><div class="value">${vendasHoje.length}</div><div class="delta">Quantidade de operações</div></div>
-      <div class="card stat"><div class="label">Itens vendidos hoje</div><div class="value">${itensHoje}</div><div class="delta">Unidades movimentadas</div></div>
-      <div class="card stat"><div class="label">Produtos cadastrados</div><div class="value">${produtosAtivos}</div><div class="delta">Catálogo atual</div></div>
-      <div class="card stat"><div class="label">Estoque em alerta</div><div class="value">${estoqueBaixo}</div><div class="delta">Produto(s) no mínimo</div></div>
-      <div class="card card-pad" style="grid-column:1/-1"><h3>Produção de hoje</h3><div class="value" style="font-family:'Fraunces';font-size:28px;margin-top:8px">${lotesHoje} lote(s)</div><p class="hint">Painel do visualizador exibe somente indicadores operacionais, sem faturamento, lucro ou custos em R$.</p></div>
-    </div>`;
-  };
 
   // ---------- Gerenciamento de usuários ----------
   async function carregarUsuarios(){
@@ -5600,8 +5342,7 @@ ${baseConfig.cuidados}
     document.getElementById('pageTitle').textContent=title[0]; document.getElementById('pageSub').textContent=title[1];
     const c=document.getElementById('content'), actions=document.getElementById('topbarActions'); actions.innerHTML='';
     c.innerHTML='';
-    if(route==='dashboard'){ c.innerHTML=window.viewDashboard(); if(isAdmin()&&window.renderDashCharts) window.renderDashCharts(); }
-    else if(route==='estoque'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalInsumo()">+ Novo Insumo</button>`; c.innerHTML=window.viewEstoque(); }
+    if(route==='estoque'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalInsumo()">+ Novo Insumo</button>`; c.innerHTML=window.viewEstoque(); }
     else if(route==='produtos'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalProduto()">+ Novo Produto</button>`; c.innerHTML=window.viewProdutos(); }
     else if(route==='producao'){ if(isAdmin()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalProducao()">+ Nova Produção</button>`; c.innerHTML=window.viewProducao(); }
     else if(route==='vendas'){ if(isAdmin()||isSeller()) actions.innerHTML=`<button class="btn btn-primary" onclick="modalVenda()">+ Nova Venda Manual</button>`; c.innerHTML=window.viewVendas(); }
