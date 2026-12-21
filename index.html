@@ -4177,19 +4177,20 @@ ${baseConfig.cuidados}
       if(!alertas.length) alertas.push('Nenhum alerta gerencial identificado pelos dados disponíveis.');
       return ''
         +'<section class="exec-dashboard">'
-        +'<header class="exec-heading"><div><span class="exec-eyebrow">ALMEIDA DOCERIA GOURMET</span><h2>Visão executiva</h2><p>Resumo do desempenho comercial e produtivo.</p></div><div class="exec-period">'+filtroPeriodoHtml('dash')+'</div></header>'
-        +'<div class="exec-kpis">'+cardHtml+'</div>'
-        +'<section class="exec-section"><div class="exec-section-head"><div><h3>Desempenho comercial</h3><p>Resultado das vendas no período selecionado</p></div><span class="exec-period-note">'+variacaoTxt+'</span></div><div class="exec-metrics">'
+        +'<header class="exec-heading exec-hero"><div><span class="exec-eyebrow">ALMEIDA DOCERIA GOURMET</span><h2>Seu negócio, em perspectiva.</h2><p>Uma visão clara do que está acontecendo na sua doceria.</p></div><div class="exec-period">'+filtroPeriodoHtml('dash')+'</div></header>'
+        +'<nav class="exec-scroll-nav" aria-label="Navegação do Dashboard"><a href="#dash-comercial">Comercial <span>↘</span></a><a href="#dash-producao">Produção <span>↘</span></a><a href="#dash-saude">Saúde operacional <span>↘</span></a></nav>'
+        +'<div class="exec-kpis" id="dash-visao">'+cardHtml+'</div>'
+        +'<section class="exec-section" id="dash-comercial"><div class="exec-section-head"><div><h3>Desempenho comercial</h3><p>Resultado das vendas no período selecionado</p></div><span class="exec-period-note">'+variacaoTxt+'</span></div><div class="exec-metrics">'
         +'<div><span>Ticket médio</span><strong>'+fmtMoney(ticket)+'</strong></div>'
         +'<div><span>Margem bruta</span><strong>'+margemTxt+'</strong></div>'
         +'<div><span>Produto mais vendido</span><strong>'+(maisVendido?esc(maisVendido[0]):'—')+'</strong><small>'+(maisVendido?maisVendido[1]+' unidade(s)':'Sem vendas no período')+'</small></div>'
         +'</div></section>'
-        +'<section class="exec-section"><div class="exec-section-head"><div><h3>Desempenho da produção</h3><p>Volume, custo e perdas de fabricação</p></div></div><div class="exec-metrics">'
+        +'<section class="exec-section" id="dash-producao"><div class="exec-section-head"><div><h3>Desempenho da produção</h3><p>Volume, custo e perdas de fabricação</p></div></div><div class="exec-metrics">'
         +'<div><span>Lotes produzidos</span><strong>'+producoes.length.toLocaleString('pt-BR')+'</strong></div>'
         +'<div><span>Custo real médio por unidade</span><strong>'+(custoMedioUn===null?'—':fmtMoney(custoMedioUn))+'</strong><small>'+custoLotes.length+' lote(s) com custo real disponível</small></div>'
         +'<div><span>Perdas registradas</span><strong>'+perdas.toLocaleString('pt-BR')+'</strong><small>Registros de perda por bipagem</small></div>'
         +'</div></section>'
-        +'<section class="exec-section exec-health"><div class="exec-section-head"><div><h3>Saúde operacional</h3><p>Posição atual do estoque e pontos de atenção</p></div></div><div class="exec-metrics">'
+        +'<section class="exec-section exec-health" id="dash-saude"><div class="exec-section-head"><div><h3>Saúde operacional</h3><p>Posição atual do estoque e pontos de atenção</p></div></div><div class="exec-metrics">'
         +'<div><span>Unidades em estoque</span><strong>'+etiquetasDisponiveis.toLocaleString('pt-BR')+'</strong></div>'
         +'<div><span>Valor estimado do estoque acabado</span><strong>'+fmtMoney(estoqueValor)+'</strong><small>Somente lotes com custo real registrado</small></div>'
         +'<div><span>Alertas de estoque</span><strong>'+(insumosBaixos+produtosBaixos)+'</strong><small>'+insumosBaixos+' insumo(s) · '+produtosBaixos+' produto(s)</small></div>'
@@ -5896,6 +5897,93 @@ ${baseConfig.cuidados}
 .exec-footnote{font-size:10px;line-height:1.5;color:var(--muted);padding:0 2px}
 @media(max-width:900px){.exec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.exec-dashboard{gap:11px}.exec-heading{gap:10px}.exec-heading h2{font-size:24px}.exec-period{width:100%;min-width:0;justify-content:flex-start}.exec-period .pill-tabs{margin-left:0!important;max-width:100%;overflow-x:auto}.exec-kpis{gap:8px}.exec-kpi{padding:12px}.exec-kpi-value{font-size:20px}.exec-kpi small{font-size:9px}.exec-section{padding:13px}.exec-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.exec-metrics>div:last-child:nth-child(odd){grid-column:1/-1}.exec-metrics strong{font-size:16px}}
+</style>
+
+
+<style id="almeida-dashboard-apple-mobile">
+@media(max-width:760px){
+  /* Dashboard mobile: editorial, arejado e com rolagem natural da página */
+  html:has(.exec-dashboard){scroll-behavior:smooth}
+  body:has(.exec-dashboard){overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior-y:auto!important;-webkit-overflow-scrolling:touch}
+  #app:has(.exec-dashboard),#app:has(.exec-dashboard)>.main,#app:has(.exec-dashboard) .content{
+    height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important
+  }
+  #app:has(.exec-dashboard) .content{
+    padding:10px 15px calc(104px + env(safe-area-inset-bottom))!important;
+    background:var(--bg)
+  }
+  .exec-dashboard{gap:15px!important;max-width:620px;margin:0 auto;padding-bottom:12px}
+  .exec-hero{
+    position:relative;display:flex;flex-direction:column;align-items:stretch;gap:17px;
+    padding:18px 2px 7px!important
+  }
+  .exec-eyebrow{font-size:9px!important;letter-spacing:.19em!important;color:var(--wine)!important}
+  .exec-hero h2{
+    max-width:340px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif!important;
+    font-size:clamp(30px,8.2vw,39px)!important;font-weight:720!important;letter-spacing:-.055em;
+    line-height:1.04!important;margin:9px 0 8px!important
+  }
+  .exec-hero p{font-size:13px!important;line-height:1.5;max-width:290px}
+  .exec-period{width:100%;justify-content:flex-start!important}
+  .exec-period .pill-tabs{
+    display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;max-width:100%;padding:2px 0 5px;
+    scrollbar-width:none
+  }
+  .exec-period .pill-tabs::-webkit-scrollbar,.exec-scroll-nav::-webkit-scrollbar{display:none}
+  .exec-period .pill-tab{flex:0 0 auto;min-height:36px;padding:8px 13px!important;border-radius:20px!important;font-size:11px!important}
+  .exec-scroll-nav{
+    position:sticky;top:5px;z-index:30;display:flex;gap:7px;overflow-x:auto;
+    padding:8px 0;scrollbar-width:none;background:color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)
+  }
+  .exec-scroll-nav a{
+    display:flex;align-items:center;gap:8px;flex:0 0 auto;min-height:36px;padding:0 13px;
+    border:1px solid var(--line);border-radius:22px;background:var(--surface);
+    color:var(--text);text-decoration:none;font-size:11px;font-weight:650;white-space:nowrap
+  }
+  .exec-scroll-nav a span{color:var(--wine);font-size:14px}
+  .exec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  .exec-kpi{
+    min-height:120px;padding:15px 13px!important;gap:9px!important;
+    border:1px solid color-mix(in srgb,var(--line) 72%,transparent)!important;
+    border-radius:19px!important;background:var(--surface)!important;
+    box-shadow:0 5px 18px rgba(55,36,23,.035)!important
+  }
+  .exec-kpi-label{font-size:10px!important;line-height:1.35;letter-spacing:.015em}
+  .exec-kpi-value{font-size:clamp(20px,5.7vw,26px)!important;font-weight:720!important;letter-spacing:-.045em;line-height:1.08!important}
+  .exec-kpi small{font-size:9px!important;line-height:1.4}
+  .exec-section{
+    scroll-margin-top:64px;padding:17px 15px!important;border:1px solid color-mix(in srgb,var(--line) 70%,transparent)!important;
+    border-radius:21px!important;background:var(--surface)!important;
+    box-shadow:0 6px 22px rgba(55,36,23,.035)!important
+  }
+  .exec-section-head{display:block!important;margin-bottom:14px!important}
+  .exec-section-head h3{font-size:17px!important;font-weight:720;letter-spacing:-.035em;margin-bottom:5px!important}
+  .exec-section-head p{font-size:11px!important;line-height:1.45}
+  .exec-period-note{display:inline-flex;margin-top:10px;font-size:10px!important}
+  .exec-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .exec-metrics>div{
+    min-height:82px;padding:12px 11px!important;border-radius:14px!important;
+    background:var(--surface-2,var(--bg))!important
+  }
+  .exec-metrics>div:last-child:nth-child(odd){grid-column:1/-1}
+  .exec-metrics span{font-size:10px!important;line-height:1.35}
+  .exec-metrics strong{font-size:18px!important;font-weight:700;letter-spacing:-.035em;line-height:1.2}
+  .exec-metrics small{font-size:9px!important;line-height:1.35}
+  .exec-alerts{font-size:11px!important;line-height:1.6;padding-left:18px;margin-top:14px!important}
+  .exec-footnote{padding:4px 3px;font-size:9px!important;line-height:1.55}
+}
+@media(max-width:380px){
+  #app:has(.exec-dashboard) .content{padding-left:11px!important;padding-right:11px!important}
+  .exec-kpi{padding:12px 10px!important;min-height:112px}
+  .exec-kpi-value{font-size:19px!important}
+  .exec-section{padding:14px 12px!important}
+  .exec-metrics>div{padding:10px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  html:has(.exec-dashboard){scroll-behavior:auto}
+}
 </style>
 
 </body>
