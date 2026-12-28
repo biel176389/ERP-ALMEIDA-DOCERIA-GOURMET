@@ -1479,14 +1479,26 @@ tr.editable-row td { transition:background .16s ease; }
 }
 .vendas-lista .vendas-tabela td:nth-child(5){text-align:right}
 @media(max-width:760px){
- .vendas-lista{padding:10px!important}
- .vendas-lista .vendas-tabela,.vendas-lista .vendas-tabela tbody{display:block!important;width:100%!important;min-width:0!important}
- .vendas-lista .vendas-tabela colgroup,.vendas-lista .vendas-tabela thead{display:none!important}
- .vendas-lista .vendas-tabela tbody tr{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px 12px;padding:10px;border-bottom:1px solid var(--line)}
- .vendas-lista .vendas-tabela tbody td{display:block!important;width:auto!important;min-width:0!important;padding:2px!important;text-align:left!important;font-size:12px;white-space:normal!important;overflow-wrap:break-word!important}
- .vendas-lista .vendas-tabela tbody td[data-label]:before{content:attr(data-label);display:block;color:var(--muted);font-size:10px;font-weight:600;margin-bottom:2px}
- .vendas-lista .vendas-tabela tbody td:nth-child(1),.vendas-lista .vendas-tabela tbody td:nth-child(2){grid-column:1 / -1}
- .vendas-lista .vendas-tabela tbody td:nth-child(5){text-align:right!important}
+ .vendas-lista{padding:8px!important}
+ .vendas-lista .table-wrap{overflow-x:auto!important;max-width:100%;width:100%;-webkit-overflow-scrolling:touch}
+ .vendas-lista .table-wrap table.vendas-tabela{display:table!important;width:100%!important;min-width:440px!important;table-layout:fixed!important}
+ .vendas-lista .vendas-tabela colgroup{display:table-column-group!important}
+ .vendas-lista .vendas-tabela col:nth-child(1){width:21%}
+ .vendas-lista .vendas-tabela col:nth-child(2){width:32%}
+ .vendas-lista .vendas-tabela col:nth-child(3){width:20%}
+ .vendas-lista .vendas-tabela col:nth-child(4){width:15%}
+ .vendas-lista .vendas-tabela col:nth-child(5){width:12%}
+ .vendas-lista .table-wrap .vendas-tabela thead{display:table-header-group!important}
+ .vendas-lista .table-wrap .vendas-tabela tbody{display:table-row-group!important}
+ .vendas-lista .table-wrap .vendas-tabela tr{display:table-row!important}
+ .vendas-lista .table-wrap .vendas-tabela th,.vendas-lista .table-wrap .vendas-tabela td{
+  display:table-cell!important;width:auto!important;min-width:0!important;padding:7px 4px!important;
+  font-size:12px!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;vertical-align:middle
+ }
+ .vendas-lista .vendas-tabela td:nth-child(3),.vendas-lista .vendas-tabela td:nth-child(4){white-space:nowrap!important}
+ .vendas-lista .vendas-tabela .badge{font-size:10px;padding:3px 4px;white-space:nowrap}
+ .vendas-lista .vendas-tabela .btn-delete-icon{width:30px;height:30px;min-width:30px;padding:5px!important}
+ .vendas-lista .vendas-tabela td[data-label]:before{content:none!important;display:none!important}
 }
 </style>
 </head>
