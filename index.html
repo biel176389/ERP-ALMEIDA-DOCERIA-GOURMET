@@ -2843,7 +2843,16 @@ ${baseConfig.cuidados}
                   ${DB.produtos.map(p => `<option value="${p.id}" ${item && item.produtoId === p.id ? 'selected' : ''}>${esc(p.nome)} - ${fmtMoney(p.preco)}</option>`).join('')}
                 </select>
               </div>
-              <div class="field">
+              ${!venda ? `<div class="field">
+                <label>Tipo de saída</label>
+                <select id="vendaTipoSaida" class="input" onchange="atualizarTipoSaidaVenda()">
+                  <option value="venda">Venda</option>
+                  <option value="doacao">Doação</option>
+                  <option value="perda">Avaria / Perda</option>
+                </select>
+                <small class="hint">Doações e avarias baixam o estoque, mas não geram faturamento nem comissão.</small>
+              </div>` : ''}
+              <div class="field" id="vendaPrecoBox">
                 <label>Valor unitário da venda (R$)</label>
                 <input type="number" min="0" step="0.01" id="vendaPreco" class="input" value="${Number(item ? item.preco : (produtoInicial && produtoInicial.preco)) || 0}">
               </div>
@@ -2924,14 +2933,15 @@ ${baseConfig.cuidados}
       return `<br><small class="mono" style="opacity:.65;">${esc(txt)}</small>`;
     }
 
-    // Vendas manuais também dão baixa nas etiquetas (as de validade mais próxima primeiro)
-    function baixarEtiquetasDoProduto(produtoId, qty, escolhidas) {
+    // Saídas manuais baixam etiquetas com o status correspondente ao tipo de operação.
+    function baixarEtiquetasDoProduto(produtoId, qty, escolhidas, tipo = 'venda') {
+      const status = tipo === 'perda' ? 'perda' : (tipo === 'doacao' ? 'doado' : 'vendido');
       const cods = [];
       (escolhidas || []).forEach(c => {
         if (cods.length >= qty) return;
         const a = findItemByCode(c);
         if (a && a.item && a.producao.produtoId === produtoId && (!a.item.status || a.item.status === 'disponivel')) {
-          a.item.status = 'vendido'; cods.push(a.item.codigo);
+          a.item.status = status; cods.push(a.item.codigo);
         }
       });
       const prods = (DB.producoes || []).filter(pr => pr.produtoId === produtoId)
@@ -2939,7 +2949,7 @@ ${baseConfig.cuidados}
       for (const pr of prods) {
         for (const it of (pr.itens || [])) {
           if (cods.length >= qty) return cods;
-          if (!it.status || it.status === 'disponivel') { it.status = 'vendido'; cods.push(it.codigo); }
+          if (!it.status || it.status === 'disponivel') { it.status = status; cods.push(it.codigo); }
         }
       }
       return cods;
@@ -2948,8 +2958,15 @@ ${baseConfig.cuidados}
       (cods || []).forEach(c => { const a = findItemByCode(c); if (a && a.item) a.item.status = 'disponivel'; });
     }
 
+    function atualizarTipoSaidaVenda() {
+      const tipo = document.getElementById('vendaTipoSaida')?.value || 'venda';
+      const box = document.getElementById('vendaPrecoBox');
+      if (box) box.style.display = tipo === 'venda' ? '' : 'none';
+    }
+
     function salvarVenda(id) {
       const produtoId = document.getElementById('vendaProdutoId').value;
+      const tipoSaida = id ? 'venda' : (document.getElementById('vendaTipoSaida')?.value || 'venda');
       const escolhidas = [...document.querySelectorAll('.chk-etq-venda:checked')].map(c => c.value);
       const qtdEl = document.getElementById('vendaQtd');
       const qty = qtdEl ? (qtdEl.value === '' ? NaN : Number(qtdEl.value)) : (escolhidas.length || 1);
@@ -2958,7 +2975,7 @@ ${baseConfig.cuidados}
       const precoRaw = document.getElementById('vendaPreco')?.value ?? '';
       const preco = precoRaw === '' ? NaN : Number(precoRaw);
       if (!produto || !Number.isInteger(qty) || qty <= 0) return toast('Informe um produto e uma quantidade inteira maior que zero.', 'err');
-      if (!Number.isFinite(preco) || preco < 0) return toast('Informe um valor unitário válido, igual ou maior que zero.', 'err');
+      if (tipoSaida === 'venda' && (!Number.isFinite(preco) || preco < 0)) return toast('Informe um valor unitário válido, igual ou maior que zero.', 'err');
 
       if (qtdEl && escolhidas.length && escolhidas.length !== qty) return toast('Você marcou ' + escolhidas.length + ' etiqueta(s), mas a quantidade é ' + qty + '. Ajuste a quantidade ou as etiquetas marcadas.', 'err');
 
@@ -3012,7 +3029,24 @@ ${baseConfig.cuidados}
       if ((Number(produto.estoque) || 0) < qty) return toast('Estoque insuficiente de ' + produto.nome + '. Disponível: ' + (Number(produto.estoque) || 0) + ' unidade(s).', 'err');
       produto.estoque = (Number(produto.estoque) || 0) - qty;
 
-      const etiquetasBaixadas = baixarEtiquetasDoProduto(produtoId, qty, escolhidas);
+      const etiquetasBaixadas = baixarEtiquetasDoProduto(produtoId, qty, escolhidas, tipoSaida);
+      if (tipoSaida !== 'venda') {
+        const rotulo = TIPO_BIP_LABELS[tipoSaida] || tipoSaida;
+        const dataSaida = dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : nowISO();
+        const codigos = new Set(etiquetasBaixadas);
+        for (let i = 0; i < qty; i++) {
+          const codigo = etiquetasBaixadas[i] || '';
+          DB.scanlog.push({
+            id: uid(), data: dataSaida, codigo, produtoId: produto.id,
+            tipo: tipoSaida, tipoLabel: rotulo, origem: 'manual'
+          });
+        }
+        persist('produtos', 'producoes', 'scanlog');
+        fecharModalDirect();
+        window.render();
+        toast(qty + ' unidade(s) baixada(s) como ' + rotulo.toLowerCase() + ', sem gerar venda ou comissão.', 'ok');
+        return;
+      }
       const vendaNova = {
         id: uid(),
         data: dataHoraEl && dataHoraEl.value ? datetimeLocalToISO(dataHoraEl.value) : nowISO(),
