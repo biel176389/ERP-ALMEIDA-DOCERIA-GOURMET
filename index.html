@@ -1462,6 +1462,27 @@ tr.editable-row td { transition:background .16s ease; }
 .btn-delete-icon:active { transform:scale(.94); }
 @media(prefers-reduced-motion:reduce) { .btn-delete-icon { transition:none!important; } }
 </style>
+<style id="vendas-tabela-compacta">
+.vendas-lista .table-wrap{width:100%;max-width:100%;overflow-x:auto}
+.vendas-lista .vendas-tabela{width:100%!important;min-width:0!important;table-layout:auto!important;border-collapse:collapse}
+.vendas-lista .vendas-tabela th,.vendas-lista .vendas-tabela td{padding:8px 10px!important;vertical-align:middle;white-space:normal!important;overflow-wrap:anywhere;line-height:1.4}
+.vendas-lista .vendas-tabela th:first-child,.vendas-lista .vendas-tabela td:first-child,
+.vendas-lista .vendas-tabela th:nth-child(3),.vendas-lista .vendas-tabela td:nth-child(3),
+.vendas-lista .vendas-tabela th:nth-child(4),.vendas-lista .vendas-tabela td:nth-child(4),
+.vendas-lista .vendas-tabela th:nth-child(5),.vendas-lista .vendas-tabela td:nth-child(5){width:1%!important}
+.vendas-lista .vendas-tabela td:nth-child(2){width:auto!important;min-width:100px}
+.vendas-lista .vendas-tabela td:nth-child(5){text-align:right}
+@media(max-width:600px){
+ .vendas-lista{padding:10px!important}
+ .vendas-lista .vendas-tabela,.vendas-lista .vendas-tabela tbody{display:block!important;width:100%!important}
+ .vendas-lista .vendas-tabela thead{display:none!important}
+ .vendas-lista .vendas-tabela tbody tr{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px;padding:10px;border-bottom:1px solid var(--line)}
+ .vendas-lista .vendas-tabela tbody td{display:block!important;width:auto!important;min-width:0!important;padding:2px!important;text-align:left!important;font-size:12px;overflow-wrap:anywhere}
+ .vendas-lista .vendas-tabela tbody td[data-label]:before{content:attr(data-label);display:block;color:var(--muted);font-size:10px;font-weight:600;margin-bottom:2px}
+ .vendas-lista .vendas-tabela tbody td:nth-child(2){grid-column:1 / -1;grid-row:1}
+ .vendas-lista .vendas-tabela tbody td:nth-child(5){text-align:right!important}
+}
+</style>
 </head>
 <body>
 
@@ -2790,18 +2811,18 @@ ${baseConfig.cuidados}
         const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
         return `
         <tr class="${podeEditarVenda ? 'editable-row' : ''}" data-edit-kind="${podeEditarVenda ? 'venda' : ''}" data-edit-id="${podeEditarVenda ? esc(v.id) : ''}" tabindex="${podeEditarVenda ? '0' : '-1'}">
-          <td><span class="mono">${fmtDateTime(v.data)}</span></td>
-          <td>${(Array.isArray(v.itens) ? v.itens : []).map(i => `${i.qty}x ${(findProduto(i.produtoId)||{}).nome||'—'}`).join(', ')}${etiquetasDaVenda(v)}</td>
-          <td><b>${fmtMoney(vendasFaturamento(v))}</b></td>
-          <td>${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
-          <td style="text-align:right;">${podeEditarVenda ? `<button type="button" class="icon-btn btn-delete-icon" title="Excluir venda" aria-label="Excluir venda" onclick="event.stopPropagation();deletarVenda('${v.id}')">${iconeExcluirO5()}</button>` : ''}</td>
+          <td data-label="Data/Hora"><span class="mono">${fmtDateTime(v.data)}</span></td>
+          <td data-label="Itens">${(Array.isArray(v.itens) ? v.itens : []).map(i => `${esc(String(i.qty))}x ${esc((findProduto(i.produtoId)||{}).nome||'—')}`).join('<br>')}</td>
+          <td data-label="Total venda"><b>${fmtMoney(vendasFaturamento(v))}</b></td>
+          <td data-label="Origem">${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
+          <td data-label="Ações" style="text-align:right;">${podeEditarVenda ? `<button type="button" class="icon-btn btn-delete-icon" title="Excluir venda" aria-label="Excluir venda" onclick="event.stopPropagation();deletarVenda('${v.id}')">${iconeExcluirO5()}</button>` : ''}</td>
         </tr>`;
       }).join('');
 
       return `
-        <div class="card card-pad">
+        <div class="card card-pad vendas-lista">
           <div class="table-wrap">
-            <table class="table">
+            <table class="table vendas-tabela">
               <thead><tr><th>Data/Hora</th><th>Itens</th><th>Total Venda</th><th>Origem</th><th style="text-align:right;">Ações</th></tr></thead>
               <tbody>${rows || '<tr><td colspan="5" class="empty">Nenhuma venda realizada.</td></tr>'}</tbody>
             </table>
@@ -2837,6 +2858,7 @@ ${baseConfig.cuidados}
             </div>
             <div class="modal-body">
               ${venda && venda.codigo ? `<p class="hint">Vinculada ao código de etiqueta <b>${esc(venda.codigo)}</b>. Editar aqui corrige os dados da venda; para liberar o item novamente, exclua a venda em vez de editá-la.</p>` : ''}
+              ${venda && !venda.codigo && Array.isArray(venda.etiquetasBaixadas) && venda.etiquetasBaixadas.length ? `<div class="field"><label>Etiquetas vendidas</label><p class="mono" style="overflow-wrap:anywhere">${venda.etiquetasBaixadas.map(c=>esc(String(c))).join('<br>')}</p></div>` : ''}
               <div class="field">
                 <label>Produto</label>
                 <select id="vendaProdutoId" class="input" onchange="atualizarEtiquetasVenda();atualizarPrecoVendaPadrao()">
