@@ -2898,12 +2898,19 @@ ${baseConfig.cuidados}
     }
 
         function viewVendas() {
+      const formatarDataVenda = (valor) => {
+        if (!valor) return '—';
+        const data = typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(valor)
+          ? new Date(valor + 'T00:00:00')
+          : new Date(valor);
+        return Number.isNaN(data.getTime()) ? '—' : data.toLocaleDateString('pt-BR');
+      };
       const lista = (DB.vendas || []).slice().sort((a, b) => (a.data < b.data ? 1 : (a.data > b.data ? -1 : 0)));
       const rows = lista.map(v => {
         const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
         return `
         <tr class="${podeEditarVenda ? 'editable-row' : ''}" data-edit-kind="${podeEditarVenda ? 'venda' : ''}" data-edit-id="${podeEditarVenda ? esc(v.id) : ''}" tabindex="${podeEditarVenda ? '0' : '-1'}">
-          <td data-label="Data"><span class="mono">${fmtDate(v.data)}</span></td>
+          <td data-label="Data"><span class="mono">${formatarDataVenda(v.data)}</span></td>
           <td data-label="Itens">${(Array.isArray(v.itens) ? v.itens : []).map(i => `${esc(String(i.qty))}x ${esc((findProduto(i.produtoId)||{}).nome||'—')}`).join('<br>')}</td>
           <td data-label="Total venda"><b>${fmtMoney(vendasFaturamento(v))}</b></td>
           <td data-label="Origem">${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
