@@ -2853,7 +2853,54 @@ ${baseConfig.cuidados}
       persist('produtos','producoes','insumos'); render(); toast('Registro de produção removido!','ok');
     }
 
-        function viewVendas() {
+        // O custo informado pertence às quantidades e etiquetas desta venda.
+    function assinaturaCustoVenda(v) {
+      const itens = (Array.isArray(v?.itens) ? v.itens : []).map(i => [String(i.produtoId || ''), Number(i.qty)]).sort((a,b) => a[0].localeCompare(b[0]));
+      const codigos = (Array.isArray(v?.etiquetasBaixadas) ? v.etiquetasBaixadas : (v?.codigo ? [v.codigo] : [])).map(c => String(c).trim().toUpperCase()).sort();
+      return JSON.stringify([itens, codigos]);
+    }
+    window.assinaturaCustoVenda = assinaturaCustoVenda;
+    function abrirCustoRealVenda(id) {
+      if (window.currentUserRole !== 'admin') return;
+      const venda = (DB.vendas || []).find(v => v.id === id);
+      if (!venda) return toast('Venda não encontrada.', 'err');
+      const registro = venda.custoRealVenda;
+      const atual = registro && registro.assinatura === assinaturaCustoVenda(venda) ? numeroCustoReal(registro.total) : null;
+      const calculado = window.saleCost ? window.saleCost(venda) : null;
+      document.getElementById('modalRoot').innerHTML = `
+        <div class="modal-backdrop" onclick="fecharModal(event)">
+          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="custoVendaTitulo">
+            <div class="modal-head"><h3 id="custoVendaTitulo">Custo real da venda</h3><button type="button" class="modal-close" aria-label="Fechar" onclick="fecharModalDirect()">×</button></div>
+            <div class="modal-body">
+              <p>${esc(fmtDateTime(venda.data))} · ${(venda.itens || []).map(i => esc(String(i.qty) + 'x ' + (findProduto(i.produtoId)?.nome || 'Produto'))).join(', ')}</p>
+              <p class="hint">Custo calculado: ${Number.isFinite(calculado) ? fmtMoney(calculado) : 'indefinido'}. Informe o custo total efetivo dos produtos vendidos nesta venda, sem comissões. O valor será usado nos relatórios.</p>
+              <div class="field"><label for="custoVendaTotal">Custo total real da venda (R$)</label><input id="custoVendaTotal" class="input" type="number" min="0" step="0.0001" value="${atual === null ? '' : atual}" placeholder="Informe o custo comprovado"></div>
+            </div>
+            <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button><button type="button" class="btn btn-primary" data-id="${esc(id)}" onclick="salvarCustoRealVenda(this.dataset.id,this)">Salvar custo</button></div>
+          </div>
+        </div>`;
+    }
+    async function salvarCustoRealVenda(id, botao) {
+      if (window.currentUserRole !== 'admin') return;
+      const total = numeroCustoReal(document.getElementById('custoVendaTotal')?.value);
+      const venda = (DB.vendas || []).find(v => v.id === id);
+      if (!venda || total === null) return toast('Informe um custo total válido.', 'err');
+      const registro = { total, assinatura: assinaturaCustoVenda(venda), informadoEm: new Date().toISOString() };
+      if (botao) botao.disabled = true;
+      try {
+        await window.setDoc(window.doc(window.db, 'vendas', id), { custoRealVenda: registro }, { merge: true });
+        venda.custoRealVenda = registro;
+        fecharModalDirect(); render();
+        toast('Custo real da venda salvo.', 'ok');
+      } catch (erro) {
+        if (botao) botao.disabled = false;
+        toast('Não foi possível salvar o custo. Tente novamente.', 'err');
+      }
+    }
+    window.abrirCustoRealVenda = abrirCustoRealVenda;
+    window.salvarCustoRealVenda = salvarCustoRealVenda;
+
+    function viewVendas() {
       const lista = (DB.vendas || []).slice().sort((a, b) => (a.data < b.data ? 1 : (a.data > b.data ? -1 : 0)));
       const rows = lista.map(v => {
         const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
@@ -2863,6 +2910,7 @@ ${baseConfig.cuidados}
           <td>${(Array.isArray(v.itens) ? v.itens : []).map(i => `${i.qty}x ${(findProduto(i.produtoId)||{}).nome||'—'}`).join(', ')}${etiquetasDaVenda(v)}</td>
           <td><b>${fmtMoney(vendasFaturamento(v))}</b></td>
           <td>${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
+          ${window.currentUserRole === 'admin' ? `<td><button type="button" class="btn btn-secondary btn-sm" data-id="${esc(v.id)}" onclick="event.stopPropagation();abrirCustoRealVenda(this.dataset.id)">${Number.isFinite(window.saleCost(v)) ? fmtMoney(window.saleCost(v)) : 'Informar custo'}</button></td>` : ''}
           <td style="text-align:right;">${podeEditarVenda ? `<button type="button" class="icon-btn btn-delete-icon" title="Excluir venda" aria-label="Excluir venda" onclick="event.stopPropagation();deletarVenda('${v.id}')">${iconeExcluirO5()}</button>` : ''}</td>
         </tr>`;
       }).join('');
@@ -2871,7 +2919,7 @@ ${baseConfig.cuidados}
         <div class="card card-pad">
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Data/Hora</th><th>Itens</th><th>Total Venda</th><th>Origem</th><th style="text-align:right;">Ações</th></tr></thead>
+              <thead><tr><th>Data/Hora</th><th>Itens</th><th>Total Venda</th><th>Origem</th>${window.currentUserRole === 'admin' ? '<th>Custo real</th>' : ''}<th style="text-align:right;">Ações</th></tr></thead>
               <tbody>${rows || '<tr><td colspan="5" class="empty">Nenhuma venda realizada.</td></tr>'}</tbody>
             </table>
           </div>
@@ -4576,6 +4624,23 @@ ${baseConfig.cuidados}
   // O custo vendido vem das etiquetas e dos custos históricos dos respectivos lotes.
   function saleCost(v){
     if (!v || !Array.isArray(v.itens) || !v.itens.length) return null;
+    const informado = v.custoRealVenda;
+    if (informado && window.assinaturaCustoVenda && informado.assinatura === window.assinaturaCustoVenda(v)) {
+      const total = informado.total;
+      if (total !== null && total !== undefined && total !== '' && Number.isFinite(Number(total)) && Number(total) >= 0) return Number(total);
+    }
+    // Alguns registros antigos já trazem um custo explicitamente real por item.
+    // Não reutilizar custoUnitarioInsumos, que pode ser uma estimativa da receita.
+    function custoRealRegistradoNosItens() {
+      let total = 0;
+      for (const item of v.itens) {
+        const qty = Number(item.qty);
+        const raw = item.custoUnitarioReal;
+        if (!Number.isInteger(qty) || qty <= 0 || raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw)) || Number(raw) < 0) return null;
+        total += qty * Number(raw);
+      }
+      return Number(total.toFixed(4));
+    }
     const quantidades = new Map();
     for (const item of v.itens) {
       const qty = Number(item.qty);
@@ -4584,19 +4649,20 @@ ${baseConfig.cuidados}
     }
     const codigos = v.origem === 'bipagem' && v.codigo ? [v.codigo] : (Array.isArray(v.etiquetasBaixadas) ? v.etiquetasBaixadas : []);
     const esperado = Array.from(quantidades.values()).reduce((s, q) => s + q, 0);
-    if (codigos.length !== esperado) return null;
+    if (codigos.length !== esperado) return custoRealRegistradoNosItens();
     const contagem = new Map(), vistos = new Set();
     for (const codigo of codigos) {
       const normalizado = String(codigo || '').trim().toUpperCase();
-      if (!normalizado || vistos.has(normalizado)) return null;
+      if (!normalizado || vistos.has(normalizado)) return custoRealRegistradoNosItens();
       vistos.add(normalizado);
       const achado = window.__findItemByCodeForCost ? window.__findItemByCodeForCost(normalizado) : null;
       const produtoId = achado?.producao?.produtoId;
-      if (!produtoId || !quantidades.has(produtoId)) return null;
+      if (!produtoId || !quantidades.has(produtoId)) return custoRealRegistradoNosItens();
       contagem.set(produtoId, (contagem.get(produtoId) || 0) + 1);
     }
-    for (const [produtoId, qty] of quantidades) if (contagem.get(produtoId) !== qty) return null;
-    return window.custoRealPorEtiquetas ? window.custoRealPorEtiquetas(codigos) : null;
+    for (const [produtoId, qty] of quantidades) if (contagem.get(produtoId) !== qty) return custoRealRegistradoNosItens();
+    const custoLotes = window.custoRealPorEtiquetas ? window.custoRealPorEtiquetas(codigos) : null;
+    return custoLotes === null ? custoRealRegistradoNosItens() : custoLotes;
   }
     window.saleCost = saleCost;
   // Reserva de pró-labore por venda: somente sobre margem conhecida e dinheiro já recebido.
