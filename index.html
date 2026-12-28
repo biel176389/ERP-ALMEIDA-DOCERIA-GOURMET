@@ -1500,6 +1500,27 @@ tr.editable-row td { transition:background .16s ease; }
  .vendas-lista .vendas-tabela .btn-delete-icon{width:30px;height:30px;min-width:30px;padding:5px!important}
  .vendas-lista .vendas-tabela td[data-label]:before{content:none!important;display:none!important}
 }
+
+/* Aproveita toda a largura disponível em telas menores. */
+@media(max-width:1000px){
+ .vendas-lista .table-wrap{width:100%!important;box-sizing:border-box}
+ .vendas-lista .table-wrap table.vendas-tabela{display:table!important;width:100%!important;min-width:440px!important;table-layout:fixed!important}
+ .vendas-lista .vendas-tabela colgroup{display:table-column-group!important}
+ .vendas-lista .vendas-tabela col:nth-child(1){width:155px!important}
+ .vendas-lista .vendas-tabela col:nth-child(2){width:auto!important}
+ .vendas-lista .vendas-tabela col:nth-child(3){width:105px!important}
+ .vendas-lista .vendas-tabela col:nth-child(4){width:85px!important}
+ .vendas-lista .vendas-tabela col:nth-child(5){width:66px!important}
+ .vendas-lista .table-wrap .vendas-tabela th:last-child,
+ .vendas-lista .table-wrap .vendas-tabela td:last-child{text-align:right!important;padding-right:12px!important}
+}
+@media(max-width:600px){
+ .vendas-lista .vendas-tabela col:nth-child(1){width:21%!important}
+ .vendas-lista .vendas-tabela col:nth-child(2){width:32%!important}
+ .vendas-lista .vendas-tabela col:nth-child(3){width:20%!important}
+ .vendas-lista .vendas-tabela col:nth-child(4){width:15%!important}
+ .vendas-lista .vendas-tabela col:nth-child(5){width:12%!important}
+}
 </style>
 </head>
 <body>
