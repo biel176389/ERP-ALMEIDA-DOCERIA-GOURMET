@@ -1912,16 +1912,46 @@ ${baseConfig.cuidados}
       const rendimentoReal = Number(produto && produto.__quantidadeProduzida);
       return { disponivel:true, itens, total:Number(total.toFixed(4)), unitario:null };
     }
-    function custoRealPorEtiquetas(codigos) {
-      const cods = Array.isArray(codigos) ? codigos : [];
-      if (!cods.length) return null;
+    function numeroCustoReal(valor) {
+      if (valor === null || valor === undefined || (typeof valor === 'string' && !valor.trim())) return null;
+      const n = Number(valor);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    }
+    function custoUnitarioRealLote(lote) {
+      if (!lote) return null;
+      const quantidade = Number(lote.quantidade);
+      if (!Number.isInteger(quantidade) || quantidade <= 0) return null;
+      const informado = numeroCustoReal(lote.custoTotalRealInformado);
+      if (informado !== null) return informado / quantidade;
+      if (lote.custoRealDisponivel === true) {
+        const total = numeroCustoReal(lote.custoTotalReal);
+        if (total !== null) return total / quantidade;
+        const unitario = numeroCustoReal(lote.custoUnitarioReal);
+        if (unitario !== null) return unitario;
+      }
+      const snapshot = Array.isArray(lote.custoInsumosSnapshot) ? lote.custoInsumosSnapshot : [];
+      if (!snapshot.length) return null;
       let total = 0;
-      for (const codigo of cods) {
-        const achado = findItemByCode(codigo);
-        const lote = achado && achado.producao;
-        const unit = lote && lote.custoUnitarioReal;
-        if (!lote || lote.custoRealDisponivel !== true || unit === null || unit === undefined || unit === '' || !Number.isFinite(Number(unit)) || Number(unit) < 0) return null;
-        total += Number(unit);
+      for (const item of snapshot) {
+        const qtd = numeroCustoReal(item.quantidade), unit = numeroCustoReal(item.custoUnitario), subtotal = numeroCustoReal(item.custoTotal);
+        if (qtd === null || unit === null || subtotal === null || Math.abs(subtotal - qtd * unit) > 0.0002) return null;
+        total += subtotal;
+      }
+      return total / quantidade;
+    }
+    window.custoUnitarioRealLote = custoUnitarioRealLote;
+    function custoRealPorEtiquetas(codigos) {
+      if (!Array.isArray(codigos) || !codigos.length) return null;
+      const vistos = new Set();
+      let total = 0;
+      for (const codigo of codigos) {
+        const normalizado = String(codigo || '').trim().toUpperCase();
+        if (!normalizado || vistos.has(normalizado)) return null;
+        vistos.add(normalizado);
+        const achado = findItemByCode(normalizado);
+        const unitario = custoUnitarioRealLote(achado && achado.producao);
+        if (unitario === null) return null;
+        total += unitario;
       }
       return Number(total.toFixed(4));
     }
@@ -2569,6 +2599,7 @@ ${baseConfig.cuidados}
           <td>${fmtDate(p.dataFabricacao)}</td>
           <td>${fmtDate(p.dataValidade)}</td>
           <td style="text-align:right;">
+            ${window.currentUserRole === 'admin' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation();modalCustoRealLote('${p.id}')">Custo real</button>` : ''}
             <button type="button" class="icon-btn btn-delete-icon" title="Excluir produção" aria-label="Excluir produção" onclick="deletarProducao('${p.id}')">${iconeExcluirO5()}</button>
           </td>
         </tr>
@@ -2597,7 +2628,45 @@ ${baseConfig.cuidados}
       `;
     }
 
-    const DIAS_VALIDADE_PADRAO = 15;
+    function modalCustoRealLote(id) {
+      if (window.currentUserRole !== 'admin') return;
+      const lote = (DB.producoes || []).find(p => p.id === id);
+      if (!lote) return toast('Lote não encontrado.', 'err');
+      const unit = custoUnitarioRealLote(lote);
+      const total = numeroCustoReal(lote.custoTotalRealInformado);
+      const produto = findProduto(lote.produtoId);
+      document.getElementById('modalRoot').innerHTML = `
+        <div class="modal-backdrop" onclick="fecharModal(event)">
+          <div class="modal product-edit-modal" role="dialog" aria-modal="true" aria-labelledby="custoLoteTitulo">
+            <div class="modal-head"><h3 id="custoLoteTitulo">Custo real do lote</h3><button type="button" class="modal-close" aria-label="Fechar" onclick="fecharModalDirect()">×</button></div>
+            <div class="modal-body">
+              <p><b>${esc(lote.lote)}</b> · ${esc(produto?.nome || 'Produto')} · ${Number(lote.quantidade) || 0} unidade(s) produzida(s)</p>
+              <p class="hint">Custo unitário registrado: ${unit === null ? 'indefinido' : fmtMoney(unit)}. Informe o custo total efetivamente gasto neste lote. O sistema divide pela quantidade produzida e atualiza o cálculo das vendas vinculadas.</p>
+              <div class="field" style="margin-top:12px"><label for="custoLoteTotal">Custo total real do lote (R$)</label>
+                <input id="custoLoteTotal" class="input" type="number" min="0" step="0.01" value="${total === null ? '' : total}" placeholder="Informe o valor total">
+              </div>
+            </div>
+            <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button><button type="button" class="btn btn-primary" onclick="salvarCustoRealLote('${esc(id)}',this)">Salvar custo</button></div>
+          </div>
+        </div>`;
+    }
+    async function salvarCustoRealLote(id, botao) {
+      if (window.currentUserRole !== 'admin') return;
+      const raw = document.getElementById('custoLoteTotal')?.value;
+      const total = numeroCustoReal(raw);
+      if (total === null) return toast('Informe o custo total real, igual ou maior que zero.', 'err');
+      const lote = (DB.producoes || []).find(p => p.id === id);
+      if (!lote || !Number.isInteger(Number(lote.quantidade)) || Number(lote.quantidade) <= 0) return toast('Quantidade do lote inválida.', 'err');
+      const novos = DB.producoes.map(p => p.id === id ? { ...p, custoTotalRealInformado: total, custoRealInformadoEm: new Date().toISOString() } : p);
+      if (botao) botao.disabled = true;
+      const salvo = await window.saveKey('producoes', novos);
+      if (!salvo) { if (botao) botao.disabled = false; return; }
+      DB.producoes = novos;
+      fecharModalDirect();
+      render();
+      toast('Custo real do lote salvo. Vendas vinculadas recalculadas.', 'ok');
+    }
+        const DIAS_VALIDADE_PADRAO = 15;
 
     function atualizarValidadeProducao() {
       const fabEl = document.getElementById('prodDataFab');
@@ -4165,7 +4234,7 @@ ${baseConfig.cuidados}
       const vendas = (DB.vendas || []).filter(v => vendaDia(v) >= inicio && vendaDia(v) <= fim);
       const faturamento = vendas.reduce((s, v) => s + vendasFaturamento(v), 0);
       const unidadesVendidas = vendas.reduce((s, v) => s + (v.itens || []).reduce((a, it) => a + Math.max(0, Number(it.qty) || 0), 0), 0);
-      const custosReais = vendas.map(v => v.custoMetodo === 'real' && window.saleCost ? window.saleCost(v) : null);
+      const custosReais = vendas.map(v => window.saleCost ? window.saleCost(v) : null);
       const vendasSemCusto = custosReais.filter(v => !Number.isFinite(v) || v < 0).length;
       const custoTotal = vendasSemCusto === 0 ? custosReais.reduce((s, v) => s + v, 0) : null;
       const lucroBruto = custoTotal === null ? null : faturamento - custoTotal;
@@ -4395,6 +4464,8 @@ ${baseConfig.cuidados}
     window.salvarProduto = salvarProduto;
     window.deletarProduto = deletarProduto;
     window.modalProducao = modalProducao;
+    window.modalCustoRealLote = modalCustoRealLote;
+    window.salvarCustoRealLote = salvarCustoRealLote;
     window.salvarProducao = salvarProducao;
     window.deletarProducao = deletarProducao;
     window.modalVenda = modalVenda;
@@ -4502,30 +4573,30 @@ ${baseConfig.cuidados}
   window.vendasFaturamento = window.vendasFaturamento || saleTotal;
   window.saleCommission = saleCommission;
   window.saleCommissionRate = saleCommissionRate;
-  // Vendas antigas usam o custo teórico da ficha de Produtos; novas vendas usam o custo real por etiqueta/lote.
+  // O custo vendido vem das etiquetas e dos custos históricos dos respectivos lotes.
   function saleCost(v){
-    let total=0;
-    for(const it of (v.itens||[])){
-      const qty=Number(it.qty);
-      if(!Number.isInteger(qty)||qty<0) return null;
-      if(v.custoMetodo!=='real'){
-        const produto=(DB.produtos||[]).find(p=>p.id===it.produtoId);
-        const unit=produto&&window.custoInsumosPorUnidade?window.custoInsumosPorUnidade(produto.id):null;
-        if(!Number.isFinite(Number(unit))||Number(unit)<0) return null;
-        total+=Number(unit)*qty;
-        continue;
-      }
-      const codes=(v.origem==='bipagem'&&v.codigo)?[v.codigo]:(Array.isArray(v.etiquetasBaixadas)?v.etiquetasBaixadas:[]);
-      const codigosItem=codes.filter(c=>{
-        const a=window.__findItemByCodeForCost?window.__findItemByCodeForCost(c):null;
-        return !!(a&&a.item&&a.producao&&a.producao.produtoId===it.produtoId);
-      });
-      if(codigosItem.length!==qty) return null;
-      const custo=window.custoRealPorEtiquetas?window.custoRealPorEtiquetas(codigosItem):null;
-      if(!Number.isFinite(custo)||custo<0) return null;
-      total+=custo;
+    if (!v || !Array.isArray(v.itens) || !v.itens.length) return null;
+    const quantidades = new Map();
+    for (const item of v.itens) {
+      const qty = Number(item.qty);
+      if (!item.produtoId || !Number.isInteger(qty) || qty <= 0) return null;
+      quantidades.set(item.produtoId, (quantidades.get(item.produtoId) || 0) + qty);
     }
-    return Number(total.toFixed(4));
+    const codigos = v.origem === 'bipagem' && v.codigo ? [v.codigo] : (Array.isArray(v.etiquetasBaixadas) ? v.etiquetasBaixadas : []);
+    const esperado = Array.from(quantidades.values()).reduce((s, q) => s + q, 0);
+    if (codigos.length !== esperado) return null;
+    const contagem = new Map(), vistos = new Set();
+    for (const codigo of codigos) {
+      const normalizado = String(codigo || '').trim().toUpperCase();
+      if (!normalizado || vistos.has(normalizado)) return null;
+      vistos.add(normalizado);
+      const achado = window.__findItemByCodeForCost ? window.__findItemByCodeForCost(normalizado) : null;
+      const produtoId = achado?.producao?.produtoId;
+      if (!produtoId || !quantidades.has(produtoId)) return null;
+      contagem.set(produtoId, (contagem.get(produtoId) || 0) + 1);
+    }
+    for (const [produtoId, qty] of quantidades) if (contagem.get(produtoId) !== qty) return null;
+    return window.custoRealPorEtiquetas ? window.custoRealPorEtiquetas(codigos) : null;
   }
     window.saleCost = saleCost;
   // Reserva de pró-labore por venda: somente sobre margem conhecida e dinheiro já recebido.
