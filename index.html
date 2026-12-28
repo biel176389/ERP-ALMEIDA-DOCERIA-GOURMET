@@ -1824,7 +1824,7 @@ ${baseConfig.cuidados}
       code = (code || '').trim().toUpperCase();
       if (!code) return null;
       for (const prod of DB.producoes) {
-        const it = (Array.isArray(prod.itens) ? prod.itens : []).find(x => String(x.codigo || '').trim().toUpperCase() === code);
+        const it = prod.itens.find(x => x.codigo.toUpperCase() === code);
         if (it) return { producao: prod, item: it };
       }
       return null;
@@ -1899,7 +1899,6 @@ ${baseConfig.cuidados}
       return (produto.receita || []).map(r => ({ insumoId: r.insumoId, qtd: arredondarQuantidadeInsumo(Number(r.qtd)) })).filter(r => Number.isFinite(r.qtd) && r.qtd > 0);
     }
     function snapshotCustoProducao(produto, uso) {
-      if (!Array.isArray(uso) || !uso.length) return { disponivel:false, itens:[], total:null, unitario:null };
       let total = 0;
       const itens = [];
       for (const item of (uso || [])) {
@@ -1913,46 +1912,16 @@ ${baseConfig.cuidados}
       const rendimentoReal = Number(produto && produto.__quantidadeProduzida);
       return { disponivel:true, itens, total:Number(total.toFixed(4)), unitario:null };
     }
-    function numeroCustoReal(valor) {
-      if (valor === null || valor === undefined || (typeof valor === 'string' && !valor.trim())) return null;
-      const n = Number(valor);
-      return Number.isFinite(n) && n >= 0 ? n : null;
-    }
-    function custoUnitarioRealLote(lote) {
-      if (!lote) return null;
-      const quantidade = Number(lote.quantidade);
-      if (!Number.isInteger(quantidade) || quantidade <= 0) return null;
-      const informado = numeroCustoReal(lote.custoTotalRealInformado);
-      if (informado !== null) return informado / quantidade;
-      if (lote.custoRealDisponivel !== false) {
-        const total = numeroCustoReal(lote.custoTotalReal);
-        if (total !== null) return total / quantidade;
-        const unitario = numeroCustoReal(lote.custoUnitarioReal);
-        if (unitario !== null) return unitario;
-      }
-      const snapshot = Array.isArray(lote.custoInsumosSnapshot) ? lote.custoInsumosSnapshot : [];
-      if (!snapshot.length) return null;
-      let total = 0;
-      for (const item of snapshot) {
-        const qtd = numeroCustoReal(item.quantidade), unit = numeroCustoReal(item.custoUnitario), subtotal = numeroCustoReal(item.custoTotal);
-        if (qtd === null || unit === null || subtotal === null || Math.abs(subtotal - qtd * unit) > 0.0002) return null;
-        total += subtotal;
-      }
-      return total / quantidade;
-    }
-    window.custoUnitarioRealLote = custoUnitarioRealLote;
     function custoRealPorEtiquetas(codigos) {
-      if (!Array.isArray(codigos) || !codigos.length) return null;
-      const vistos = new Set();
+      const cods = Array.isArray(codigos) ? codigos : [];
+      if (!cods.length) return null;
       let total = 0;
-      for (const codigo of codigos) {
-        const normalizado = String(codigo || '').trim().toUpperCase();
-        if (!normalizado || vistos.has(normalizado)) return null;
-        vistos.add(normalizado);
-        const achado = findItemByCode(normalizado);
-        const unitario = custoUnitarioRealLote(achado && achado.producao);
-        if (unitario === null) return null;
-        total += unitario;
+      for (const codigo of cods) {
+        const achado = findItemByCode(codigo);
+        const lote = achado && achado.producao;
+        const unit = lote && lote.custoUnitarioReal;
+        if (!lote || lote.custoRealDisponivel !== true || unit === null || unit === undefined || unit === '' || !Number.isFinite(Number(unit)) || Number(unit) < 0) return null;
+        total += Number(unit);
       }
       return Number(total.toFixed(4));
     }
@@ -2600,7 +2569,6 @@ ${baseConfig.cuidados}
           <td>${fmtDate(p.dataFabricacao)}</td>
           <td>${fmtDate(p.dataValidade)}</td>
           <td style="text-align:right;">
-            ${window.currentUserRole === 'admin' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation();modalCustoRealLote('${p.id}')">Custo real</button>` : ''}
             <button type="button" class="icon-btn btn-delete-icon" title="Excluir produção" aria-label="Excluir produção" onclick="deletarProducao('${p.id}')">${iconeExcluirO5()}</button>
           </td>
         </tr>
@@ -2629,45 +2597,7 @@ ${baseConfig.cuidados}
       `;
     }
 
-    function modalCustoRealLote(id) {
-      if (window.currentUserRole !== 'admin') return;
-      const lote = (DB.producoes || []).find(p => p.id === id);
-      if (!lote) return toast('Lote não encontrado.', 'err');
-      const unit = custoUnitarioRealLote(lote);
-      const total = numeroCustoReal(lote.custoTotalRealInformado);
-      const produto = findProduto(lote.produtoId);
-      document.getElementById('modalRoot').innerHTML = `
-        <div class="modal-backdrop" onclick="fecharModal(event)">
-          <div class="modal product-edit-modal" role="dialog" aria-modal="true" aria-labelledby="custoLoteTitulo">
-            <div class="modal-head"><h3 id="custoLoteTitulo">Custo real do lote</h3><button type="button" class="modal-close" aria-label="Fechar" onclick="fecharModalDirect()">×</button></div>
-            <div class="modal-body">
-              <p><b>${esc(lote.lote)}</b> · ${esc(produto?.nome || 'Produto')} · ${Number(lote.quantidade) || 0} unidade(s) produzida(s)</p>
-              <p class="hint">Custo unitário registrado: ${unit === null ? 'indefinido' : fmtMoney(unit)}. Informe o custo total efetivamente gasto neste lote. O sistema divide pela quantidade produzida e atualiza o cálculo das vendas vinculadas.</p>
-              <div class="field" style="margin-top:12px"><label for="custoLoteTotal">Custo total real do lote (R$)</label>
-                <input id="custoLoteTotal" class="input" type="number" min="0" step="0.01" value="${total === null ? '' : total}" placeholder="Informe o valor total">
-              </div>
-            </div>
-            <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button><button type="button" class="btn btn-primary" onclick="salvarCustoRealLote('${esc(id)}',this)">Salvar custo</button></div>
-          </div>
-        </div>`;
-    }
-    async function salvarCustoRealLote(id, botao) {
-      if (window.currentUserRole !== 'admin') return;
-      const raw = document.getElementById('custoLoteTotal')?.value;
-      const total = numeroCustoReal(raw);
-      if (total === null) return toast('Informe o custo total real, igual ou maior que zero.', 'err');
-      const lote = (DB.producoes || []).find(p => p.id === id);
-      if (!lote || !Number.isInteger(Number(lote.quantidade)) || Number(lote.quantidade) <= 0) return toast('Quantidade do lote inválida.', 'err');
-      const novos = DB.producoes.map(p => p.id === id ? { ...p, custoTotalRealInformado: total, custoRealInformadoEm: new Date().toISOString() } : p);
-      if (botao) botao.disabled = true;
-      const salvo = await window.saveKey('producoes', novos);
-      if (!salvo) { if (botao) botao.disabled = false; return; }
-      DB.producoes = novos;
-      fecharModalDirect();
-      render();
-      toast('Custo real do lote salvo. Vendas vinculadas recalculadas.', 'ok');
-    }
-        const DIAS_VALIDADE_PADRAO = 15;
+    const DIAS_VALIDADE_PADRAO = 15;
 
     function atualizarValidadeProducao() {
       const fabEl = document.getElementById('prodDataFab');
@@ -2854,143 +2784,7 @@ ${baseConfig.cuidados}
       persist('produtos','producoes','insumos'); render(); toast('Registro de produção removido!','ok');
     }
 
-        // O custo informado pertence às quantidades e etiquetas desta venda.
-    function assinaturaCustoVenda(v) {
-      const itens = (Array.isArray(v?.itens) ? v.itens : []).map(i => [String(i.produtoId || ''), Number(i.qty)]).sort((a,b) => a[0].localeCompare(b[0]));
-      const codigos = (Array.isArray(v?.etiquetasBaixadas) ? v.etiquetasBaixadas : (v?.codigo ? [v.codigo] : [])).map(c => String(c).trim().toUpperCase()).sort();
-      return JSON.stringify([itens, codigos]);
-    }
-    window.assinaturaCustoVenda = assinaturaCustoVenda;
-    function abrirCustoRealVenda(id) {
-      if (window.currentUserRole !== 'admin') return;
-      const venda = (DB.vendas || []).find(v => v.id === id);
-      if (!venda) return toast('Venda não encontrada.', 'err');
-      const registro = venda.custoRealVenda;
-      const atual = registro && registro.assinatura === assinaturaCustoVenda(venda) ? numeroCustoReal(registro.total) : null;
-      const calculado = window.saleCost ? window.saleCost(venda) : null;
-      document.getElementById('modalRoot').innerHTML = `
-        <div class="modal-backdrop" onclick="fecharModal(event)">
-          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="custoVendaTitulo">
-            <div class="modal-head"><h3 id="custoVendaTitulo">Custo real da venda</h3><button type="button" class="modal-close" aria-label="Fechar" onclick="fecharModalDirect()">×</button></div>
-            <div class="modal-body">
-              <p>${esc(fmtDateTime(venda.data))} · ${(venda.itens || []).map(i => esc(String(i.qty) + 'x ' + (findProduto(i.produtoId)?.nome || 'Produto'))).join(', ')}</p>
-              <p class="hint">Custo calculado: ${Number.isFinite(calculado) ? fmtMoney(calculado) : 'indefinido'}. Informe o custo total efetivo dos produtos vendidos nesta venda, sem comissões. O valor será usado nos relatórios.</p>
-              <div class="field"><label for="custoVendaTotal">Custo total real da venda (R$)</label><input id="custoVendaTotal" class="input" type="number" min="0" step="0.0001" value="${atual === null ? '' : atual}" placeholder="Informe o custo comprovado"></div>
-            </div>
-            <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button><button type="button" class="btn btn-primary" data-id="${esc(id)}" onclick="salvarCustoRealVenda(this.dataset.id,this)">Salvar custo</button></div>
-          </div>
-        </div>`;
-    }
-    async function salvarCustoRealVenda(id, botao) {
-      if (window.currentUserRole !== 'admin') return;
-      const total = numeroCustoReal(document.getElementById('custoVendaTotal')?.value);
-      const venda = (DB.vendas || []).find(v => v.id === id);
-      if (!venda || total === null) return toast('Informe um custo total válido.', 'err');
-      const registro = { total, assinatura: assinaturaCustoVenda(venda), informadoEm: new Date().toISOString() };
-      if (botao) botao.disabled = true;
-      try {
-        await window.setDoc(window.doc(window.db, 'vendas', id), { custoRealVenda: registro }, { merge: true });
-        venda.custoRealVenda = registro;
-        fecharModalDirect(); render();
-        toast('Custo real da venda salvo.', 'ok');
-      } catch (erro) {
-        if (botao) botao.disabled = false;
-        toast('Não foi possível salvar o custo. Tente novamente.', 'err');
-      }
-    }
-    window.abrirCustoRealVenda = abrirCustoRealVenda;
-    window.salvarCustoRealVenda = salvarCustoRealVenda;
-
-    // Conciliação explícita de vendas sem custo histórico.
-    let conciliacaoSelecionada = new Set();
-    let conciliacaoPendentes = [];
-    let conciliacaoProduto = '';
-    function abrirConciliacaoCustos() {
-      if (window.currentUserRole !== 'admin') return;
-      const ids = new Set(window.custosPendentesRelatorio || []);
-      conciliacaoPendentes = (DB.vendas || []).filter(v => ids.has(v.id) && !Number.isFinite(window.saleCost(v)));
-      conciliacaoSelecionada = new Set();
-      conciliacaoProduto = '';
-      const produtos = new Map();
-      for (const v of conciliacaoPendentes) {
-        const itens = Array.isArray(v.itens) ? v.itens : [];
-        if (itens.length !== 1 || !itens[0].produtoId || !Number.isInteger(Number(itens[0].qty)) || Number(itens[0].qty) <= 0) continue;
-        const id = itens[0].produtoId;
-        produtos.set(id, findProduto(id)?.nome || id);
-      }
-      document.getElementById('modalRoot').innerHTML = `
-        <div class="modal-backdrop" style="z-index:300" onclick="fecharModal(event)">
-          <div class="modal" style="max-width:640px" role="dialog" aria-modal="true" aria-labelledby="conciliacaoTitulo">
-            <div class="modal-head"><h3 id="conciliacaoTitulo">Conciliar custos reais</h3><button type="button" class="modal-close" aria-label="Fechar" onclick="fecharModalDirect()">×</button></div>
-            <div class="modal-body">
-              <p class="hint">Há ${conciliacaoPendentes.length} venda(s) sem custo completo no período. Escolha apenas vendas do mesmo produto cujo custo unitário real você conhece e que tenham o mesmo custo. Para custos diferentes, faça grupos separados.</p>
-              <div class="field"><label for="conciliacaoProduto">Produto</label><select id="conciliacaoProduto" class="input" onchange="selecionarProdutoConciliacao(this.value)"><option value="">Escolha o produto</option>${Array.from(produtos.entries()).map(([id,nome])=>`<option value="${esc(id)}">${esc(nome)}</option>`).join('')}</select></div>
-              <div id="conciliacaoLista" style="max-height:32vh;overflow:auto;margin:10px 0"></div>
-              <div class="field"><label for="conciliacaoUnitario">Custo unitário real (R$)</label><input id="conciliacaoUnitario" class="input" type="number" min="0" step="0.0001" placeholder="Informe o custo comprovado"></div>
-              <p id="conciliacaoResumo" class="hint" aria-live="polite">Nenhuma venda selecionada.</p>
-            </div>
-            <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button><button id="conciliacaoSalvar" type="button" class="btn btn-primary" onclick="salvarConciliacaoCustos(this)" disabled>Salvar custos</button></div>
-          </div>
-        </div>`;
-    }
-    function selecionarProdutoConciliacao(id) {
-      conciliacaoProduto = id;
-      conciliacaoSelecionada = new Set();
-      const lista = document.getElementById('conciliacaoLista');
-      const input = document.getElementById('conciliacaoUnitario');
-      if (input) input.value = '';
-      const vendas = conciliacaoPendentes.filter(v => v.itens?.length === 1 && v.itens[0].produtoId === id && Number.isInteger(Number(v.itens[0].qty)) && Number(v.itens[0].qty) > 0);
-      lista.innerHTML = !id ? '' : `<button type="button" class="btn btn-secondary btn-sm" onclick="alternarTodasConciliacao()">Selecionar / limpar todas</button>` + vendas.map(v=>`<button type="button" class="btn btn-secondary" style="display:block;width:100%;text-align:left;margin-top:5px" data-id="${esc(v.id)}" aria-pressed="false" onclick="alternarVendaConciliacao(this)">${esc(fmtDateTime(v.data))} · ${Number(v.itens[0].qty)} un. · ${fmtMoney(vendasFaturamento(v))} · #${esc(String(v.id).slice(-6))}${(v.codigo || v.etiquetasBaixadas?.length) ? ' · ' + esc(String(v.codigo || v.etiquetasBaixadas.join(', '))) : ''}</button>`).join('');
-      atualizarResumoConciliacao();
-    }
-    function alternarVendaConciliacao(botao) {
-      const id = botao.dataset.id;
-      if (conciliacaoSelecionada.has(id)) conciliacaoSelecionada.delete(id);
-      else conciliacaoSelecionada.add(id);
-      botao.setAttribute('aria-pressed', String(conciliacaoSelecionada.has(id)));
-      botao.style.outline = conciliacaoSelecionada.has(id) ? '2px solid var(--wine)' : '';
-      atualizarResumoConciliacao();
-    }
-    function alternarTodasConciliacao() {
-      const botoes = Array.from(document.querySelectorAll('#conciliacaoLista button[data-id]'));
-      const marcar = botoes.some(b => !conciliacaoSelecionada.has(b.dataset.id));
-      conciliacaoSelecionada.clear();
-      for (const b of botoes) {
-        if (marcar) conciliacaoSelecionada.add(b.dataset.id);
-        b.setAttribute('aria-pressed', String(marcar));
-        b.style.outline = marcar ? '2px solid var(--wine)' : '';
-      }
-      atualizarResumoConciliacao();
-    }
-    function atualizarResumoConciliacao() {
-      const selecionadas = conciliacaoPendentes.filter(v => conciliacaoSelecionada.has(v.id));
-      const qtd = selecionadas.reduce((s,v)=>s+Number(v.itens[0].qty),0);
-      document.getElementById('conciliacaoResumo').textContent = selecionadas.length ? selecionadas.length + ' venda(s), ' + qtd + ' unidade(s) selecionada(s).' : 'Nenhuma venda selecionada.';
-      document.getElementById('conciliacaoSalvar').disabled = !selecionadas.length;
-    }
-    async function salvarConciliacaoCustos(botao) {
-      if (window.currentUserRole !== 'admin') return;
-      const unit = numeroCustoReal(document.getElementById('conciliacaoUnitario')?.value);
-      const vendas = (DB.vendas || []).filter(v => conciliacaoSelecionada.has(v.id) && v.itens?.length === 1 && v.itens[0].produtoId === conciliacaoProduto && Number.isInteger(Number(v.itens[0].qty)) && Number(v.itens[0].qty) > 0 && !Number.isFinite(window.saleCost(v)));
-      if (unit === null || !vendas.length) return toast('Informe o custo real e selecione as vendas pendentes.', 'err');
-      if (!confirm('Aplicar o custo unitário real de ' + unit.toLocaleString('pt-BR', {minimumFractionDigits:2,maximumFractionDigits:4}) + ' a ' + vendas.length + ' venda(s) selecionada(s)? Confirme somente se esse custo corresponde a todas elas.')) return;
-      botao.disabled = true;
-      let salvas = 0, falhas = 0;
-      for (const v of vendas) {
-        const registro = { total: Number((unit * Number(v.itens[0].qty)).toFixed(4)), assinatura: assinaturaCustoVenda(v), informadoEm: new Date().toISOString() };
-        try {
-          await window.setDoc(window.doc(window.db, 'vendas', v.id), { custoRealVenda: registro }, { merge: true });
-          v.custoRealVenda = registro;
-          conciliacaoSelecionada.delete(v.id);
-          salvas++;
-        } catch (erro) { falhas++; }
-      }
-      fecharModalDirect(); render();
-      toast(salvas + ' venda(s) atualizada(s).' + (falhas ? ' Falha em ' + falhas + ' venda(s). Tente novamente.' : ''), falhas ? 'err' : 'ok');
-    }
-    Object.assign(window, { abrirConciliacaoCustos, selecionarProdutoConciliacao, alternarVendaConciliacao, alternarTodasConciliacao, salvarConciliacaoCustos });
-
-    function viewVendas() {
+        function viewVendas() {
       const lista = (DB.vendas || []).slice().sort((a, b) => (a.data < b.data ? 1 : (a.data > b.data ? -1 : 0)));
       const rows = lista.map(v => {
         const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
@@ -3000,7 +2794,6 @@ ${baseConfig.cuidados}
           <td>${(Array.isArray(v.itens) ? v.itens : []).map(i => `${i.qty}x ${(findProduto(i.produtoId)||{}).nome||'—'}`).join(', ')}${etiquetasDaVenda(v)}</td>
           <td><b>${fmtMoney(vendasFaturamento(v))}</b></td>
           <td>${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
-          ${window.currentUserRole === 'admin' ? `<td><button type="button" class="btn btn-secondary btn-sm" data-id="${esc(v.id)}" onclick="event.stopPropagation();abrirCustoRealVenda(this.dataset.id)">${Number.isFinite(window.saleCost(v)) ? fmtMoney(window.saleCost(v)) : 'Informar custo'}</button></td>` : ''}
           <td style="text-align:right;">${podeEditarVenda ? `<button type="button" class="icon-btn btn-delete-icon" title="Excluir venda" aria-label="Excluir venda" onclick="event.stopPropagation();deletarVenda('${v.id}')">${iconeExcluirO5()}</button>` : ''}</td>
         </tr>`;
       }).join('');
@@ -3009,7 +2802,7 @@ ${baseConfig.cuidados}
         <div class="card card-pad">
           <div class="table-wrap">
             <table class="table">
-              <thead><tr><th>Data/Hora</th><th>Itens</th><th>Total Venda</th><th>Origem</th>${window.currentUserRole === 'admin' ? '<th>Custo real</th>' : ''}<th style="text-align:right;">Ações</th></tr></thead>
+              <thead><tr><th>Data/Hora</th><th>Itens</th><th>Total Venda</th><th>Origem</th><th style="text-align:right;">Ações</th></tr></thead>
               <tbody>${rows || '<tr><td colspan="5" class="empty">Nenhuma venda realizada.</td></tr>'}</tbody>
             </table>
           </div>
@@ -4372,7 +4165,7 @@ ${baseConfig.cuidados}
       const vendas = (DB.vendas || []).filter(v => vendaDia(v) >= inicio && vendaDia(v) <= fim);
       const faturamento = vendas.reduce((s, v) => s + vendasFaturamento(v), 0);
       const unidadesVendidas = vendas.reduce((s, v) => s + (v.itens || []).reduce((a, it) => a + Math.max(0, Number(it.qty) || 0), 0), 0);
-      const custosReais = vendas.map(v => window.saleCost ? window.saleCost(v) : null);
+      const custosReais = vendas.map(v => v.custoMetodo === 'real' && window.saleCost ? window.saleCost(v) : null);
       const vendasSemCusto = custosReais.filter(v => !Number.isFinite(v) || v < 0).length;
       const custoTotal = vendasSemCusto === 0 ? custosReais.reduce((s, v) => s + v, 0) : null;
       const lucroBruto = custoTotal === null ? null : faturamento - custoTotal;
@@ -4471,8 +4264,7 @@ ${baseConfig.cuidados}
       const pe = contribuicaoUn > 0 ? Math.ceil(despOper / contribuicaoUn) : null;
       const fmt = v => v === null ? '—' : fmtMoney(v);
       const pct = v => v === null ? '—' : v.toFixed(1).replace('.', ',') + '%';
-      window.custosPendentesRelatorio = vendas.filter((v,i) => !Number.isFinite(custos[i])).map(v => v.id);
-      const aviso = semCusto ? '<div class="help-note" style="margin:12px 0;color:var(--text);line-height:1.5">'+semCusto+' venda(s) sem custo real completo. CMV, lucro e margem aguardam conciliação.'+(window.currentUserRole==='admin'?' <button type="button" class="btn btn-secondary btn-sm" style="margin:6px" onclick="abrirConciliacaoCustos()">Conciliar custos</button>':'')+'</div>' : '';
+      const aviso = semCusto ? '<div class="help-note" style="margin:12px 0">'+semCusto+' venda(s) sem custo completo. Os indicadores de CMV, lucro e margem ficam indisponíveis para evitar uma análise incompleta.</div>' : '';
       const label = periodoLabel(st, datas);
       const tabs = [['visao','Visão geral','Resumo dos resultados'],['vendas','Vendas e receita','Faturamento e volume'],['custos','Custos e rentabilidade','CMV, lucro e margem'],['caixa','Fluxo de caixa','Entradas, saídas e saldo'],['planejamento','Planejamento financeiro','Planejado e realizado'],['despesas','Despesas','Categorias e lançamentos']];
       const iconesSecao = {
@@ -4603,8 +4395,6 @@ ${baseConfig.cuidados}
     window.salvarProduto = salvarProduto;
     window.deletarProduto = deletarProduto;
     window.modalProducao = modalProducao;
-    window.modalCustoRealLote = modalCustoRealLote;
-    window.salvarCustoRealLote = salvarCustoRealLote;
     window.salvarProducao = salvarProducao;
     window.deletarProducao = deletarProducao;
     window.modalVenda = modalVenda;
@@ -4712,48 +4502,30 @@ ${baseConfig.cuidados}
   window.vendasFaturamento = window.vendasFaturamento || saleTotal;
   window.saleCommission = saleCommission;
   window.saleCommissionRate = saleCommissionRate;
-  // O custo vendido vem das etiquetas e dos custos históricos dos respectivos lotes.
+  // Vendas antigas usam o custo teórico da ficha de Produtos; novas vendas usam o custo real por etiqueta/lote.
   function saleCost(v){
-    if (!v || !Array.isArray(v.itens) || !v.itens.length) return null;
-    const informado = v.custoRealVenda;
-    if (informado && window.assinaturaCustoVenda && informado.assinatura === window.assinaturaCustoVenda(v)) {
-      const total = informado.total;
-      if (total !== null && total !== undefined && total !== '' && Number.isFinite(Number(total)) && Number(total) >= 0) return Number(total);
-    }
-    // Alguns registros antigos já trazem um custo explicitamente real por item.
-    // Não reutilizar custoUnitarioInsumos, que pode ser uma estimativa da receita.
-    function custoRealRegistradoNosItens() {
-      let total = 0;
-      for (const item of v.itens) {
-        const qty = Number(item.qty);
-        const raw = item.custoUnitarioReal;
-        if (!Number.isInteger(qty) || qty <= 0 || raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw)) || Number(raw) < 0) return null;
-        total += qty * Number(raw);
+    let total=0;
+    for(const it of (v.itens||[])){
+      const qty=Number(it.qty);
+      if(!Number.isInteger(qty)||qty<0) return null;
+      if(v.custoMetodo!=='real'){
+        const produto=(DB.produtos||[]).find(p=>p.id===it.produtoId);
+        const unit=produto&&window.custoInsumosPorUnidade?window.custoInsumosPorUnidade(produto.id):null;
+        if(!Number.isFinite(Number(unit))||Number(unit)<0) return null;
+        total+=Number(unit)*qty;
+        continue;
       }
-      return Number(total.toFixed(4));
+      const codes=(v.origem==='bipagem'&&v.codigo)?[v.codigo]:(Array.isArray(v.etiquetasBaixadas)?v.etiquetasBaixadas:[]);
+      const codigosItem=codes.filter(c=>{
+        const a=window.__findItemByCodeForCost?window.__findItemByCodeForCost(c):null;
+        return !!(a&&a.item&&a.producao&&a.producao.produtoId===it.produtoId);
+      });
+      if(codigosItem.length!==qty) return null;
+      const custo=window.custoRealPorEtiquetas?window.custoRealPorEtiquetas(codigosItem):null;
+      if(!Number.isFinite(custo)||custo<0) return null;
+      total+=custo;
     }
-    const quantidades = new Map();
-    for (const item of v.itens) {
-      const qty = Number(item.qty);
-      if (!item.produtoId || !Number.isInteger(qty) || qty <= 0) return null;
-      quantidades.set(item.produtoId, (quantidades.get(item.produtoId) || 0) + qty);
-    }
-    const codigos = v.origem === 'bipagem' && v.codigo ? [v.codigo] : (Array.isArray(v.etiquetasBaixadas) ? v.etiquetasBaixadas : []);
-    const esperado = Array.from(quantidades.values()).reduce((s, q) => s + q, 0);
-    if (codigos.length !== esperado) return custoRealRegistradoNosItens();
-    const contagem = new Map(), vistos = new Set();
-    for (const codigo of codigos) {
-      const normalizado = String(codigo || '').trim().toUpperCase();
-      if (!normalizado || vistos.has(normalizado)) return custoRealRegistradoNosItens();
-      vistos.add(normalizado);
-      const achado = window.__findItemByCodeForCost ? window.__findItemByCodeForCost(normalizado) : null;
-      const produtoId = achado?.producao?.produtoId;
-      if (!produtoId || !quantidades.has(produtoId)) return custoRealRegistradoNosItens();
-      contagem.set(produtoId, (contagem.get(produtoId) || 0) + 1);
-    }
-    for (const [produtoId, qty] of quantidades) if (contagem.get(produtoId) !== qty) return custoRealRegistradoNosItens();
-    const custoLotes = window.custoRealPorEtiquetas ? window.custoRealPorEtiquetas(codigos) : null;
-    return custoLotes === null ? custoRealRegistradoNosItens() : custoLotes;
+    return Number(total.toFixed(4));
   }
     window.saleCost = saleCost;
   // Reserva de pró-labore por venda: somente sobre margem conhecida e dinheiro já recebido.
