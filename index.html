@@ -2903,7 +2903,7 @@ ${baseConfig.cuidados}
         const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
         return `
         <tr class="${podeEditarVenda ? 'editable-row' : ''}" data-edit-kind="${podeEditarVenda ? 'venda' : ''}" data-edit-id="${podeEditarVenda ? esc(v.id) : ''}" tabindex="${podeEditarVenda ? '0' : '-1'}">
-          <td data-label="Data/Hora"><span class="mono vendas-data-completa">${fmtDateTime(v.data)}</span><span class="vendas-data-curta">${fmtDate(v.data)}</span></td>
+          <td data-label="Data"><span class="mono">${fmtDate(v.data)}</span></td>
           <td data-label="Itens">${(Array.isArray(v.itens) ? v.itens : []).map(i => `${esc(String(i.qty))}x ${esc((findProduto(i.produtoId)||{}).nome||'—')}`).join('<br>')}</td>
           <td data-label="Total venda"><b>${fmtMoney(vendasFaturamento(v))}</b></td>
           <td data-label="Origem">${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
@@ -2915,7 +2915,7 @@ ${baseConfig.cuidados}
         <div class="card card-pad vendas-lista">
           <div class="table-wrap">
             <table class="table vendas-tabela"><colgroup><col><col><col><col><col></colgroup>
-              <thead><tr><th>Data/Hora</th><th>Itens</th><th>Total Venda</th><th>Origem</th><th style="text-align:right;">Ações</th></tr></thead>
+              <thead><tr><th>Data</th><th>Itens</th><th>Total Venda</th><th>Origem</th><th style="text-align:right;">Ações</th></tr></thead>
               <tbody>${rows || '<tr><td colspan="5" class="empty">Nenhuma venda realizada.</td></tr>'}</tbody>
             </table>
           </div>
@@ -6148,6 +6148,79 @@ ${baseConfig.cuidados}
 }
 @media(prefers-reduced-motion:reduce){
   html:has(.exec-dashboard){scroll-behavior:auto}
+}
+
+/* No celular, a página usa a rolagem do documento e reserva espaço para o menu. */
+@media (max-width:880px) {
+  html {
+    height:auto!important;
+    min-height:100%!important;
+    overflow-x:clip!important;
+    overflow-y:auto!important;
+  }
+  body {
+    height:auto!important;
+    min-height:100vh!important;
+    min-height:100dvh!important;
+    max-height:none!important;
+    overflow:visible!important;
+    overscroll-behavior-y:auto!important;
+    padding-bottom:0!important;
+  }
+  #app, #app > .main, #app .content {
+    min-width:0!important;
+    max-height:none!important;
+    height:auto!important;
+    overflow:visible!important;
+  }
+  #app > .main {
+    width:100%!important;
+    min-height:100vh!important;
+    min-height:100dvh!important;
+    padding-bottom:0!important;
+  }
+  #app .content, #app:has(.exec-dashboard) .content {
+    width:100%!important;
+    min-width:0!important;
+    padding:12px 12px calc(88px + env(safe-area-inset-bottom, 0px))!important;
+  }
+  .mobile-dock {
+    left:0!important;
+    right:0!important;
+    bottom:0!important;
+    width:100%!important;
+    padding-bottom:max(7px, env(safe-area-inset-bottom, 0px))!important;
+  }
+  .mobile-dock-group .mobile-dock-popover {
+    position:fixed!important;
+    left:12px!important;
+    right:12px!important;
+    bottom:calc(76px + env(safe-area-inset-bottom, 0px))!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    transform:none!important;
+    max-height:55vh;
+    max-height:55dvh;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .mobile-dock-subitem { width:100%; }
+  .exec-dashboard, .exec-hero, .exec-section, .exec-kpis, .exec-metrics,
+  .exec-kpi, .dashboard-v2, .dashboard-content-grid, .dashboard-extra-grid {
+    min-width:0;
+    max-width:100%;
+  }
+  .exec-kpi-value, .exec-metrics strong, .dashboard-kpi-value {
+    overflow-wrap:anywhere;
+  }
+  .exec-period, .exec-scroll-nav { min-width:0; max-width:100%; }
+}
+@media (max-width:420px) {
+  #app .content, #app:has(.exec-dashboard) .content {
+    padding-left:10px!important;
+    padding-right:10px!important;
+  }
 }
 </style>
 
