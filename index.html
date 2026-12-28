@@ -1824,7 +1824,7 @@ ${baseConfig.cuidados}
       code = (code || '').trim().toUpperCase();
       if (!code) return null;
       for (const prod of DB.producoes) {
-        const it = prod.itens.find(x => x.codigo.toUpperCase() === code);
+        const it = (Array.isArray(prod.itens) ? prod.itens : []).find(x => String(x.codigo || '').trim().toUpperCase() === code);
         if (it) return { producao: prod, item: it };
       }
       return null;
@@ -1899,6 +1899,7 @@ ${baseConfig.cuidados}
       return (produto.receita || []).map(r => ({ insumoId: r.insumoId, qtd: arredondarQuantidadeInsumo(Number(r.qtd)) })).filter(r => Number.isFinite(r.qtd) && r.qtd > 0);
     }
     function snapshotCustoProducao(produto, uso) {
+      if (!Array.isArray(uso) || !uso.length) return { disponivel:false, itens:[], total:null, unitario:null };
       let total = 0;
       const itens = [];
       for (const item of (uso || [])) {
@@ -1923,7 +1924,7 @@ ${baseConfig.cuidados}
       if (!Number.isInteger(quantidade) || quantidade <= 0) return null;
       const informado = numeroCustoReal(lote.custoTotalRealInformado);
       if (informado !== null) return informado / quantidade;
-      if (lote.custoRealDisponivel === true) {
+      if (lote.custoRealDisponivel !== false) {
         const total = numeroCustoReal(lote.custoTotalReal);
         if (total !== null) return total / quantidade;
         const unitario = numeroCustoReal(lote.custoUnitarioReal);
@@ -2899,6 +2900,95 @@ ${baseConfig.cuidados}
     }
     window.abrirCustoRealVenda = abrirCustoRealVenda;
     window.salvarCustoRealVenda = salvarCustoRealVenda;
+
+    // Conciliação explícita de vendas sem custo histórico.
+    let conciliacaoSelecionada = new Set();
+    let conciliacaoPendentes = [];
+    let conciliacaoProduto = '';
+    function abrirConciliacaoCustos() {
+      if (window.currentUserRole !== 'admin') return;
+      const ids = new Set(window.custosPendentesRelatorio || []);
+      conciliacaoPendentes = (DB.vendas || []).filter(v => ids.has(v.id) && !Number.isFinite(window.saleCost(v)));
+      conciliacaoSelecionada = new Set();
+      conciliacaoProduto = '';
+      const produtos = new Map();
+      for (const v of conciliacaoPendentes) {
+        const itens = Array.isArray(v.itens) ? v.itens : [];
+        if (itens.length !== 1 || !itens[0].produtoId || !Number.isInteger(Number(itens[0].qty)) || Number(itens[0].qty) <= 0) continue;
+        const id = itens[0].produtoId;
+        produtos.set(id, findProduto(id)?.nome || id);
+      }
+      document.getElementById('modalRoot').innerHTML = `
+        <div class="modal-backdrop" style="z-index:300" onclick="fecharModal(event)">
+          <div class="modal" style="max-width:640px" role="dialog" aria-modal="true" aria-labelledby="conciliacaoTitulo">
+            <div class="modal-head"><h3 id="conciliacaoTitulo">Conciliar custos reais</h3><button type="button" class="modal-close" aria-label="Fechar" onclick="fecharModalDirect()">×</button></div>
+            <div class="modal-body">
+              <p class="hint">Há ${conciliacaoPendentes.length} venda(s) sem custo completo no período. Escolha apenas vendas do mesmo produto cujo custo unitário real você conhece e que tenham o mesmo custo. Para custos diferentes, faça grupos separados.</p>
+              <div class="field"><label for="conciliacaoProduto">Produto</label><select id="conciliacaoProduto" class="input" onchange="selecionarProdutoConciliacao(this.value)"><option value="">Escolha o produto</option>${Array.from(produtos.entries()).map(([id,nome])=>`<option value="${esc(id)}">${esc(nome)}</option>`).join('')}</select></div>
+              <div id="conciliacaoLista" style="max-height:32vh;overflow:auto;margin:10px 0"></div>
+              <div class="field"><label for="conciliacaoUnitario">Custo unitário real (R$)</label><input id="conciliacaoUnitario" class="input" type="number" min="0" step="0.0001" placeholder="Informe o custo comprovado"></div>
+              <p id="conciliacaoResumo" class="hint" aria-live="polite">Nenhuma venda selecionada.</p>
+            </div>
+            <div class="modal-foot"><button type="button" class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button><button id="conciliacaoSalvar" type="button" class="btn btn-primary" onclick="salvarConciliacaoCustos(this)" disabled>Salvar custos</button></div>
+          </div>
+        </div>`;
+    }
+    function selecionarProdutoConciliacao(id) {
+      conciliacaoProduto = id;
+      conciliacaoSelecionada = new Set();
+      const lista = document.getElementById('conciliacaoLista');
+      const input = document.getElementById('conciliacaoUnitario');
+      if (input) input.value = '';
+      const vendas = conciliacaoPendentes.filter(v => v.itens?.length === 1 && v.itens[0].produtoId === id && Number.isInteger(Number(v.itens[0].qty)) && Number(v.itens[0].qty) > 0);
+      lista.innerHTML = !id ? '' : `<button type="button" class="btn btn-secondary btn-sm" onclick="alternarTodasConciliacao()">Selecionar / limpar todas</button>` + vendas.map(v=>`<button type="button" class="btn btn-secondary" style="display:block;width:100%;text-align:left;margin-top:5px" data-id="${esc(v.id)}" aria-pressed="false" onclick="alternarVendaConciliacao(this)">${esc(fmtDateTime(v.data))} · ${Number(v.itens[0].qty)} un. · ${fmtMoney(vendasFaturamento(v))} · #${esc(String(v.id).slice(-6))}${(v.codigo || v.etiquetasBaixadas?.length) ? ' · ' + esc(String(v.codigo || v.etiquetasBaixadas.join(', '))) : ''}</button>`).join('');
+      atualizarResumoConciliacao();
+    }
+    function alternarVendaConciliacao(botao) {
+      const id = botao.dataset.id;
+      if (conciliacaoSelecionada.has(id)) conciliacaoSelecionada.delete(id);
+      else conciliacaoSelecionada.add(id);
+      botao.setAttribute('aria-pressed', String(conciliacaoSelecionada.has(id)));
+      botao.style.outline = conciliacaoSelecionada.has(id) ? '2px solid var(--wine)' : '';
+      atualizarResumoConciliacao();
+    }
+    function alternarTodasConciliacao() {
+      const botoes = Array.from(document.querySelectorAll('#conciliacaoLista button[data-id]'));
+      const marcar = botoes.some(b => !conciliacaoSelecionada.has(b.dataset.id));
+      conciliacaoSelecionada.clear();
+      for (const b of botoes) {
+        if (marcar) conciliacaoSelecionada.add(b.dataset.id);
+        b.setAttribute('aria-pressed', String(marcar));
+        b.style.outline = marcar ? '2px solid var(--wine)' : '';
+      }
+      atualizarResumoConciliacao();
+    }
+    function atualizarResumoConciliacao() {
+      const selecionadas = conciliacaoPendentes.filter(v => conciliacaoSelecionada.has(v.id));
+      const qtd = selecionadas.reduce((s,v)=>s+Number(v.itens[0].qty),0);
+      document.getElementById('conciliacaoResumo').textContent = selecionadas.length ? selecionadas.length + ' venda(s), ' + qtd + ' unidade(s) selecionada(s).' : 'Nenhuma venda selecionada.';
+      document.getElementById('conciliacaoSalvar').disabled = !selecionadas.length;
+    }
+    async function salvarConciliacaoCustos(botao) {
+      if (window.currentUserRole !== 'admin') return;
+      const unit = numeroCustoReal(document.getElementById('conciliacaoUnitario')?.value);
+      const vendas = (DB.vendas || []).filter(v => conciliacaoSelecionada.has(v.id) && v.itens?.length === 1 && v.itens[0].produtoId === conciliacaoProduto && Number.isInteger(Number(v.itens[0].qty)) && Number(v.itens[0].qty) > 0 && !Number.isFinite(window.saleCost(v)));
+      if (unit === null || !vendas.length) return toast('Informe o custo real e selecione as vendas pendentes.', 'err');
+      if (!confirm('Aplicar o custo unitário real de ' + unit.toLocaleString('pt-BR', {minimumFractionDigits:2,maximumFractionDigits:4}) + ' a ' + vendas.length + ' venda(s) selecionada(s)? Confirme somente se esse custo corresponde a todas elas.')) return;
+      botao.disabled = true;
+      let salvas = 0, falhas = 0;
+      for (const v of vendas) {
+        const registro = { total: Number((unit * Number(v.itens[0].qty)).toFixed(4)), assinatura: assinaturaCustoVenda(v), informadoEm: new Date().toISOString() };
+        try {
+          await window.setDoc(window.doc(window.db, 'vendas', v.id), { custoRealVenda: registro }, { merge: true });
+          v.custoRealVenda = registro;
+          conciliacaoSelecionada.delete(v.id);
+          salvas++;
+        } catch (erro) { falhas++; }
+      }
+      fecharModalDirect(); render();
+      toast(salvas + ' venda(s) atualizada(s).' + (falhas ? ' Falha em ' + falhas + ' venda(s). Tente novamente.' : ''), falhas ? 'err' : 'ok');
+    }
+    Object.assign(window, { abrirConciliacaoCustos, selecionarProdutoConciliacao, alternarVendaConciliacao, alternarTodasConciliacao, salvarConciliacaoCustos });
 
     function viewVendas() {
       const lista = (DB.vendas || []).slice().sort((a, b) => (a.data < b.data ? 1 : (a.data > b.data ? -1 : 0)));
@@ -4381,7 +4471,8 @@ ${baseConfig.cuidados}
       const pe = contribuicaoUn > 0 ? Math.ceil(despOper / contribuicaoUn) : null;
       const fmt = v => v === null ? '—' : fmtMoney(v);
       const pct = v => v === null ? '—' : v.toFixed(1).replace('.', ',') + '%';
-      const aviso = semCusto ? '<div class="help-note" style="margin:12px 0">'+semCusto+' venda(s) sem custo completo. Os indicadores de CMV, lucro e margem ficam indisponíveis para evitar uma análise incompleta.</div>' : '';
+      window.custosPendentesRelatorio = vendas.filter((v,i) => !Number.isFinite(custos[i])).map(v => v.id);
+      const aviso = semCusto ? '<div class="help-note" style="margin:12px 0;color:var(--text);line-height:1.5">'+semCusto+' venda(s) sem custo real completo. CMV, lucro e margem aguardam conciliação.'+(window.currentUserRole==='admin'?' <button type="button" class="btn btn-secondary btn-sm" style="margin:6px" onclick="abrirConciliacaoCustos()">Conciliar custos</button>':'')+'</div>' : '';
       const label = periodoLabel(st, datas);
       const tabs = [['visao','Visão geral','Resumo dos resultados'],['vendas','Vendas e receita','Faturamento e volume'],['custos','Custos e rentabilidade','CMV, lucro e margem'],['caixa','Fluxo de caixa','Entradas, saídas e saldo'],['planejamento','Planejamento financeiro','Planejado e realizado'],['despesas','Despesas','Categorias e lançamentos']];
       const iconesSecao = {
