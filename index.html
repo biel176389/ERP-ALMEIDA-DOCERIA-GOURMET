@@ -1522,6 +1522,40 @@ tr.editable-row td { transition:background .16s ease; }
  .vendas-lista .vendas-tabela col:nth-child(5){width:12%!important}
 }
 </style>
+<style id="venda-modal-compacta">
+.venda-modal-compacta.modal{
+ display:flex!important;flex-direction:column;min-height:0;max-width:600px!important;
+ max-height:min(90dvh,680px)!important;overflow:hidden!important
+}
+.venda-modal-compacta>.modal-head,.venda-modal-compacta>.modal-foot{flex:0 0 auto}
+.venda-modal-compacta>.modal-body{flex:1 1 auto;min-height:0;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding:16px 20px}
+.venda-modal-compacta .field{min-width:0;margin:0 0 12px}
+.venda-modal-compacta .input{width:100%;min-width:0;max-width:100%}
+.venda-campos-linha{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px}
+.venda-detalhes{border:1px solid var(--line);border-radius:10px;margin:4px 0 10px;min-width:0}
+.venda-detalhes>summary{cursor:pointer;padding:10px 12px;font-size:13px;font-weight:700}
+.venda-detalhes>summary span{float:right;color:var(--muted);font-size:12px;font-weight:500}
+.venda-detalhes-conteudo{padding:0 10px 10px;min-width:0}
+.venda-detalhes-conteudo .field{margin:0}
+.venda-detalhes-conteudo [hidden]{display:none!important}
+.venda-etiqueta-codigo{overflow-wrap:anywhere;margin:4px 0}
+.venda-modal-compacta>.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;background:var(--surface);border-top:1px solid var(--line)}
+.venda-total{display:flex;flex-direction:column;gap:2px}
+.venda-total span{font-size:12px;color:var(--muted)}
+.venda-total strong{font-size:18px}
+.venda-botoes{display:flex;gap:8px}
+@media(max-width:600px){
+ .venda-modal-compacta.modal{max-width:100%!important;max-height:calc(94dvh - env(safe-area-inset-top))!important}
+ .venda-modal-compacta>.modal-body{padding:12px 13px}
+ .venda-campos-linha{gap:8px;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr)}
+ .venda-modal-compacta .input{font-size:16px}
+ .venda-modal-compacta>.modal-foot{padding:10px 13px max(12px,env(safe-area-inset-bottom))}
+ .venda-botoes{margin-left:auto}
+}
+@media(max-width:370px){
+ .venda-campos-linha{grid-template-columns:minmax(0,1fr)}
+}
+</style>
 </head>
 <body>
 
@@ -2888,60 +2922,72 @@ ${baseConfig.cuidados}
       const item = venda ? (venda.itens || [])[0] : null;
       const produtoInicial = findProduto(item ? item.produtoId : ((DB.produtos[0] || {}).id || ''));
       if (!DB.produtos.length) return toast('Cadastre um produto antes de registrar uma venda.', 'err');
+      const quantidade = Number(item?.qty) || 1;
+      const seletor = caixaEtiquetasVenda(venda);
+      const codigo = venda?.codigo ? `<p class="mono venda-etiqueta-codigo">${esc(String(venda.codigo))}</p>` : '';
+      const quantidadeManual = !venda || (!venda.codigo && (!Array.isArray(venda.etiquetasBaixadas) || !venda.etiquetasBaixadas.length));
+      const vendedor = campoVendedorVenda(venda);
       const content = `
         <div class="modal-backdrop" onclick="fecharModal(event)">
-          <div class="modal">
+          <div class="modal venda-modal-compacta" role="dialog" aria-modal="true" aria-labelledby="vendaModalTitulo">
             <div class="modal-head">
-              <h3>${venda ? 'Editar Venda' : 'Nova Venda Manual'}</h3>
-              <button class="modal-close" onclick="fecharModalDirect()">×</button>
+              <h3 id="vendaModalTitulo">${venda ? 'Editar Venda' : 'Nova Venda Manual'}</h3>
+              <button type="button" class="modal-close" aria-label="Fechar" onclick="fecharModalDirect()">×</button>
             </div>
             <div class="modal-body">
-              ${venda && venda.codigo ? `<p class="hint">Vinculada ao código de etiqueta <b>${esc(venda.codigo)}</b>. Editar aqui corrige os dados da venda; para liberar o item novamente, exclua a venda em vez de editá-la.</p>` : ''}
-              ${venda && !venda.codigo && Array.isArray(venda.etiquetasBaixadas) && venda.etiquetasBaixadas.length ? `<div class="field"><label>Etiquetas vendidas</label><p class="mono" style="overflow-wrap:anywhere">${venda.etiquetasBaixadas.map(c=>esc(String(c))).join('<br>')}</p></div>` : ''}
               <div class="field">
-                <label>Produto</label>
-                <select id="vendaProdutoId" class="input" onchange="atualizarEtiquetasVenda();atualizarPrecoVendaPadrao()">
-                  ${DB.produtos.map(p => `<option value="${p.id}" ${item && item.produtoId === p.id ? 'selected' : ''}>${esc(p.nome)} - ${fmtMoney(p.preco)}</option>`).join('')}
+                <label for="vendaProdutoId">Produto</label>
+                <select id="vendaProdutoId" class="input" onchange="atualizarEtiquetasVenda();atualizarPrecoVendaPadrao();atualizarResumoVenda()">
+                  ${DB.produtos.map(p => `<option value="${esc(p.id)}" ${item && item.produtoId === p.id ? 'selected' : ''}>${esc(p.nome)} - ${fmtMoney(p.preco)}</option>`).join('')}
                 </select>
               </div>
-              ${!venda ? `<div class="field">
-                <label>Tipo de saída</label>
-                <select id="vendaTipoSaida" class="input" onchange="atualizarTipoSaidaVenda()">
-                  <option value="venda">Venda</option>
-                  <option value="doacao">Doação</option>
-                  <option value="perda">Avaria / Perda</option>
-                </select>
-                <small class="hint">Doações e avarias baixam o estoque, mas não geram faturamento nem comissão.</small>
-              </div>` : ''}
-              <div class="field" id="vendaPrecoBox">
-                <label>Valor unitário da venda (R$)</label>
-                <input type="number" min="0" step="0.01" id="vendaPreco" class="input" value="${Number(item ? item.preco : (produtoInicial && produtoInicial.preco)) || 0}">
-              </div>
-              <div class="field-row">
-                <div class="field">
-                  <label>Quantidade</label>
-                  <input type="number" min="1" step="1" id="vendaQtd" class="input" value="${item ? item.qty : 1}">
-                </div>
-                <div class="field">
-                  <label>Data/Hora</label>
+              ${!venda ? `<div class="field"><label for="vendaTipoSaida">Tipo de saída</label>
+                <select id="vendaTipoSaida" class="input" onchange="atualizarTipoSaidaVenda();atualizarResumoVenda()">
+                  <option value="venda">Venda</option><option value="doacao">Doação</option><option value="perda">Avaria / Perda</option>
+                </select></div>` : ''}
+              <div class="venda-campos-linha">
+                <div class="field"><label for="vendaDataHora">Data/Hora</label>
                   <input type="datetime-local" id="vendaDataHora" class="input" value="${isoToDatetimeLocal(venda ? venda.data : nowISO())}">
                 </div>
+                <div class="field" id="vendaPrecoBox"><label for="vendaPreco">Valor unitário (R$)</label>
+                  <input type="number" min="0" step="0.01" id="vendaPreco" class="input" value="${Number(item ? item.preco : (produtoInicial && produtoInicial.preco)) || 0}">
+                </div>
               </div>
-              <div class="field">
-                <label>Local / Canal de Venda</label>
-                <input type="text" id="vendaCanal" class="input" value="${esc(venda?.localCanal || 'Venda de campo')}" placeholder="Ex.: Praça, porta a porta, evento...">
-              </div>
-              ${campoVendedorVenda(venda)}
-              ${caixaEtiquetasVenda(venda)}
+              <input type="hidden" id="vendaQtd" value="${quantidade}">
+              <details class="venda-detalhes" ${!venda ? 'open' : ''}>
+                <summary>Etiquetas vendidas <span id="vendaQtdResumo">${quantidade} un.</span></summary>
+                <div class="venda-detalhes-conteudo">
+                  ${seletor || codigo || '<p class="hint">Sem etiquetas vinculadas a esta venda.</p>'}
+                  ${quantidadeManual ? `<div class="field" id="vendaQtdManualBox"><label for="vendaQtdManual">Quantidade sem seleção de etiquetas</label>
+                    <input type="number" min="1" step="1" id="vendaQtdManual" class="input" value="${quantidade}"></div>` : ''}
+                </div>
+              </details>
+              ${vendedor ? `<details class="venda-detalhes"><summary>Vendedor</summary><div class="venda-detalhes-conteudo">${vendedor}</div></details>` : ''}
             </div>
             <div class="modal-foot">
-              <button class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button>
-              <button class="btn btn-primary" onclick="salvarVenda('${id || ''}')">${venda ? 'Salvar Alterações' : 'Finalizar Venda'}</button>
+              <div class="venda-total"><span>Total da venda</span><strong id="vendaTotalResumo"></strong></div>
+              <div class="venda-botoes"><button type="button" class="btn btn-secondary" onclick="fecharModalDirect()">Cancelar</button>
+              <button type="button" class="btn btn-primary" onclick="salvarVenda('${id || ''}')">${venda ? 'Salvar' : 'Finalizar Venda'}</button></div>
             </div>
           </div>
-        </div>
-      `;
-      document.getElementById('modalRoot').innerHTML = content;
+        </div>`;
+      const raiz = document.getElementById('modalRoot');
+      raiz.innerHTML = content;
+      const modal = raiz.querySelector('.venda-modal-compacta');
+      modal.addEventListener('input', function(event) {
+        if (event.target.id === 'vendaQtdManual' && !document.querySelector('.chk-etq-venda:checked')) document.getElementById('vendaQtd').value = event.target.value;
+        atualizarResumoVenda();
+      });
+      modal.addEventListener('change', atualizarResumoVenda);
+      atualizarResumoVenda();
+    }
+    function atualizarResumoVenda() {
+      const qtd = Number(document.getElementById('vendaQtd')?.value) || 0;
+      const preco = Number(document.getElementById('vendaPreco')?.value) || 0;
+      const resumo = document.getElementById('vendaQtdResumo');
+      const total = document.getElementById('vendaTotalResumo');
+      if (resumo) resumo.textContent = qtd + ' un.';
+      if (total) total.textContent = fmtMoney(qtd * preco);
     }
 
     // Escolha opcional das etiquetas na venda manual
@@ -2966,7 +3012,6 @@ ${baseConfig.cuidados}
       if (venda && (venda.origem === 'bipagem' || !Array.isArray(venda.etiquetasBaixadas))) return '';
       const produtoId = venda ? (venda.itens[0] || {}).produtoId : ((DB.produtos[0] || {}).id || '');
       return `<div class="field" id="vendaEtiquetasBox" data-venda="${venda ? esc(venda.id) : ''}">
-        <label>Etiquetas vendidas</label>
         <div id="vendaEtiquetasLista">${listaEtiquetasVenda(produtoId, venda)}</div>
       </div>`;
     }
@@ -2976,6 +3021,7 @@ ${baseConfig.cuidados}
       if (!box || !sel) return;
       const venda = box.dataset.venda ? DB.vendas.find(v => v.id === box.dataset.venda) : null;
       document.getElementById('vendaEtiquetasLista').innerHTML = listaEtiquetasVenda(sel.value, venda);
+      contarEtiquetasVenda();
     }
     function atualizarPrecoVendaPadrao() {
       const produto = findProduto(document.getElementById('vendaProdutoId')?.value);
@@ -2985,7 +3031,11 @@ ${baseConfig.cuidados}
     function contarEtiquetasVenda() {
       const n = document.querySelectorAll('.chk-etq-venda:checked').length;
       const q = document.getElementById('vendaQtd');
-      if (q && n > 0) q.value = n;
+      const manual = document.getElementById('vendaQtdManual');
+      const box = document.getElementById('vendaQtdManualBox');
+      if (q) q.value = n > 0 ? n : (manual ? manual.value : 0);
+      if (box) box.hidden = n > 0;
+      atualizarResumoVenda();
     }
     function etiquetasDaVenda(v) {
       const c = (v.origem === 'bipagem' && v.codigo) ? [v.codigo] : (Array.isArray(v.etiquetasBaixadas) ? v.etiquetasBaixadas : []);
