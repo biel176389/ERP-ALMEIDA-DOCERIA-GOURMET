@@ -1556,6 +1556,25 @@ tr.editable-row td { transition:background .16s ease; }
  .venda-campos-linha{grid-template-columns:minmax(0,1fr)}
 }
 </style>
+<style id="vendas-iphone-compacto">
+.vendas-data-curta{display:none}
+@media(max-width:600px){
+ .vendas-lista .table-wrap{overflow-x:hidden!important}
+ .vendas-lista .table-wrap table.vendas-tabela{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important}
+ .vendas-lista .vendas-tabela col:nth-child(1){width:24%!important}
+ .vendas-lista .vendas-tabela col:nth-child(2){width:38%!important}
+ .vendas-lista .vendas-tabela col:nth-child(3){width:24%!important}
+ .vendas-lista .vendas-tabela col:nth-child(4){width:0!important;visibility:collapse}
+ .vendas-lista .vendas-tabela col:nth-child(5){width:14%!important}
+ .vendas-lista .table-wrap .vendas-tabela th:nth-child(4),.vendas-lista .table-wrap .vendas-tabela td:nth-child(4){display:none!important}
+ .vendas-lista .table-wrap .vendas-tabela th,.vendas-lista .table-wrap .vendas-tabela td{padding:7px 3px!important;font-size:11px!important}
+ .vendas-lista .table-wrap .vendas-tabela td:nth-child(3){white-space:normal!important}
+ .vendas-lista .vendas-data-completa{display:none!important}
+ .vendas-lista .vendas-data-curta{display:inline;white-space:nowrap;font-size:11px}
+ .vendas-lista .vendas-tabela .btn-delete-icon{width:28px;height:28px;min-width:0;padding:4px!important}
+ .vendas-lista .table-wrap .vendas-tabela th:last-child,.vendas-lista .table-wrap .vendas-tabela td:last-child{padding-right:3px!important}
+}
+</style>
 </head>
 <body>
 
@@ -2884,7 +2903,7 @@ ${baseConfig.cuidados}
         const podeEditarVenda = window.currentUserRole !== 'vendedor' || v.baixaPendente !== false;
         return `
         <tr class="${podeEditarVenda ? 'editable-row' : ''}" data-edit-kind="${podeEditarVenda ? 'venda' : ''}" data-edit-id="${podeEditarVenda ? esc(v.id) : ''}" tabindex="${podeEditarVenda ? '0' : '-1'}">
-          <td data-label="Data/Hora"><span class="mono">${fmtDateTime(v.data)}</span></td>
+          <td data-label="Data/Hora"><span class="mono vendas-data-completa">${fmtDateTime(v.data)}</span><span class="vendas-data-curta">${fmtDate(v.data)}</span></td>
           <td data-label="Itens">${(Array.isArray(v.itens) ? v.itens : []).map(i => `${esc(String(i.qty))}x ${esc((findProduto(i.produtoId)||{}).nome||'—')}`).join('<br>')}</td>
           <td data-label="Total venda"><b>${fmtMoney(vendasFaturamento(v))}</b></td>
           <td data-label="Origem">${v.origem === 'bipagem' ? '<span class="badge badge-muted">Bipagem</span>' : '<span class="badge badge-muted">Manual</span>'}</td>
@@ -2957,6 +2976,7 @@ ${baseConfig.cuidados}
               <details class="venda-detalhes" ${!venda ? 'open' : ''}>
                 <summary>Etiquetas vendidas <span id="vendaQtdResumo">${quantidade} un.</span></summary>
                 <div class="venda-detalhes-conteudo">
+                  ${venda ? `<p class="hint">Origem: ${venda.origem === 'bipagem' ? 'Bipagem' : 'Manual'}</p>` : ''}
                   ${seletor || codigo || '<p class="hint">Sem etiquetas vinculadas a esta venda.</p>'}
                   ${quantidadeManual ? `<div class="field" id="vendaQtdManualBox"><label for="vendaQtdManual">Quantidade sem seleção de etiquetas</label>
                     <input type="number" min="1" step="1" id="vendaQtdManual" class="input" value="${quantidade}"></div>` : ''}
