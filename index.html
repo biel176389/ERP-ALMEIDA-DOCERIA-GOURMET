@@ -1558,21 +1558,35 @@ tr.editable-row td { transition:background .16s ease; }
 </style>
 <style id="vendas-iphone-compacto">
 .vendas-data-curta{display:none}
-@media(max-width:600px){
- .vendas-lista .table-wrap{overflow-x:hidden!important}
- .vendas-lista .table-wrap table.vendas-tabela{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important}
- .vendas-lista .vendas-tabela col:nth-child(1){width:24%!important}
- .vendas-lista .vendas-tabela col:nth-child(2){width:38%!important}
- .vendas-lista .vendas-tabela col:nth-child(3){width:24%!important}
- .vendas-lista .vendas-tabela col:nth-child(4){width:0!important;visibility:collapse}
- .vendas-lista .vendas-tabela col:nth-child(5){width:14%!important}
- .vendas-lista .table-wrap .vendas-tabela th:nth-child(4),.vendas-lista .table-wrap .vendas-tabela td:nth-child(4){display:none!important}
- .vendas-lista .table-wrap .vendas-tabela th,.vendas-lista .table-wrap .vendas-tabela td{padding:7px 3px!important;font-size:11px!important}
- .vendas-lista .table-wrap .vendas-tabela td:nth-child(3){white-space:normal!important}
- .vendas-lista .vendas-data-completa{display:none!important}
- .vendas-lista .vendas-data-curta{display:inline;white-space:nowrap;font-size:11px}
- .vendas-lista .vendas-tabela .btn-delete-icon{width:28px;height:28px;min-width:0;padding:4px!important}
- .vendas-lista .table-wrap .vendas-tabela th:last-child,.vendas-lista .table-wrap .vendas-tabela td:last-child{padding-right:3px!important}
+@media(max-width:760px){
+ #content .vendas-lista{padding:8px!important;min-width:0}
+ #content .vendas-lista .table-wrap{width:100%!important;max-width:100%!important;overflow:visible!important}
+ #content .vendas-lista .table-wrap table.vendas-tabela{
+  display:table!important;width:100%!important;min-width:0!important;max-width:100%!important;
+  table-layout:fixed!important;border-collapse:collapse
+ }
+ #content .vendas-lista .vendas-tabela colgroup{display:table-column-group!important}
+ #content .vendas-lista .vendas-tabela col{visibility:visible!important}
+ #content .vendas-lista .vendas-tabela col:nth-child(1){width:23%!important}
+ #content .vendas-lista .vendas-tabela col:nth-child(2){width:29%!important}
+ #content .vendas-lista .vendas-tabela col:nth-child(3){width:22%!important}
+ #content .vendas-lista .vendas-tabela col:nth-child(4){width:15%!important}
+ #content .vendas-lista .vendas-tabela col:nth-child(5){width:11%!important}
+ #content .vendas-lista .table-wrap .vendas-tabela th,
+ #content .vendas-lista .table-wrap .vendas-tabela td{
+  display:table-cell!important;width:auto!important;min-width:0!important;
+  padding:7px 2px!important;font-size:11px!important;line-height:1.35!important;
+  vertical-align:middle;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important
+ }
+ #content .vendas-lista .vendas-tabela td[data-label]:before{display:none!important;content:none!important}
+ #content .vendas-lista .vendas-tabela .badge{
+  display:inline-block;padding:2px 3px;font-size:9px;white-space:normal;max-width:100%
+ }
+ #content .vendas-lista .vendas-tabela .btn-delete-icon{
+  width:27px!important;height:30px!important;min-width:0!important;min-height:0!important;padding:3px!important
+ }
+ #content .vendas-lista .vendas-tabela td:last-child,
+ #content .vendas-lista .vendas-tabela th:last-child{text-align:center!important;padding-inline:1px!important}
 }
 </style>
 </head>
