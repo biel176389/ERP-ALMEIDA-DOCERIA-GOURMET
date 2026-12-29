@@ -5688,48 +5688,128 @@ ${baseConfig.cuidados}
     if(semCusto) console.warn('Migração de pró-labore: '+semCusto+' venda(s) não migradas por falta de custo completo.');
   }
 
-  // Migração de custo real: só recalcula lotes com estoque atual e snapshot histórico completo.
-  // Como o custo das vendas é obtido pelas etiquetas, atualizar o lote também atualiza o CMV histórico
-  // das unidades já vendidas desse mesmo lote, sem editar DB.vendas nem os registros financeiros.
-  async function migrarCustoRealLotesComEstoque(){
-    const lotes=Array.isArray(DB.producoes)?DB.producoes:[];
-    let atualizados=0, ignorados=0;
+
+  // Migração de custo real: recalcula todos os lotes com snapshot histórico válido,
+  // independentemente de ainda possuírem etiquetas em estoque.
+  async function migrarCustoRealTodosLotes(){
+    const lotes = Array.isArray(DB.producoes) ? DB.producoes : [];
+    let atualizados = 0;
+    let ignorados = 0;
+
+    const alteracoes = [];
+
     for(const lote of lotes){
-      const itens=Array.isArray(lote.itens)?lote.itens:[];
-      const disponiveis=itens.filter(bipItemDisponivel).length;
-      if(disponiveis<=0) continue; // Lotes sem estoque permanecem históricos e intocados.
-      const snapshot=Array.isArray(lote.custoInsumosSnapshot)?lote.custoInsumosSnapshot:[];
-      const qtd=Number(lote.quantidade);
-      if(!snapshot.length||!Number.isInteger(qtd)||qtd<=0){ignorados++;continue;}
-      let total=0, valido=true;
-      for(const item of snapshot){
-        const quantidade=Number(item.quantidade);
-        const unitario=Number(item.custoUnitario);
-        const subtotal=Number(item.custoTotal);
-        if(!Number.isFinite(quantidade)||quantidade<0||!Number.isFinite(unitario)||unitario<0||
-           !Number.isFinite(subtotal)||subtotal<0||
-           Math.abs(subtotal-(quantidade*unitario))>0.0002){valido=false;break;}
-        total+=subtotal;
+      const snapshot = Array.isArray(lote.custoInsumosSnapshot)
+        ? lote.custoInsumosSnapshot
+        : [];
+
+      const qtd = Number(lote.quantidade);
+
+      if(!snapshot.length || !Number.isInteger(qtd) || qtd <= 0){
+        ignorados++;
+        continue;
       }
-      if(!valido||!Number.isFinite(total)||total<0){ignorados++;continue;}
-      total=Number(total.toFixed(4));
-      const unitario=Number((total/qtd).toFixed(4));
-      if(lote.custoRealDisponivel===true&&Number(lote.custoTotalReal)===total&&
-         Number(lote.custoUnitarioReal)===unitario) continue;
-      lote.custoRealDisponivel=true;
-      lote.custoTotalReal=total;
-      lote.custoUnitarioReal=unitario;
-      lote.custoRealMigradoEm=new Date().toISOString();
-      atualizados++;
+
+      let total = 0;
+      let valido = true;
+
+      for(const item of snapshot){
+        if(
+          item.quantidade == null || item.custoUnitario == null ||
+          item.custoTotal == null ||
+          item.quantidade === '' || item.custoUnitario === '' ||
+          item.custoTotal === ''
+        ){
+          valido = false;
+          break;
+        }
+
+        const quantidade = Number(item.quantidade);
+        const unitario = Number(item.custoUnitario);
+        const subtotal = Number(item.custoTotal);
+
+        if(
+          !Number.isFinite(quantidade) || quantidade < 0 ||
+          !Number.isFinite(unitario) || unitario < 0 ||
+          !Number.isFinite(subtotal) || subtotal < 0 ||
+          Math.abs(subtotal - (quantidade * unitario)) > 0.0002
+        ){
+          valido = false;
+          break;
+        }
+
+        total += subtotal;
+      }
+
+      if(!valido || !Number.isFinite(total) || total < 0){
+        ignorados++;
+        continue;
+      }
+
+      total = Number(total.toFixed(4));
+      const unitario = Number((total / qtd).toFixed(4));
+
+      if(
+        lote.custoRealDisponivel === true &&
+        Number(lote.custoTotalReal) === total &&
+        Number(lote.custoUnitarioReal) === unitario
+      ){
+        continue;
+      }
+
+      alteracoes.push({
+        lote,
+        custoTotalReal: total,
+        custoUnitarioReal: unitario,
+        custoRealDisponivel: true,
+        custoRealMigradoEm: new Date().toISOString()
+      });
     }
-    if(atualizados>0){
-      if(typeof window.saveKey==='function') await window.saveKey('producoes',DB.producoes);
-      else if(typeof window.salvarDadosNoFirebase==='function') await window.salvarDadosNoFirebase(DB);
-      else throw new Error('Persistência de produções indisponível.');
-      console.info('Migração de custo real concluída:',{lotesAtualizados:atualizados,lotesIgnorados:ignorados});
+
+    if(alteracoes.length > 0){
+      const anteriores = alteracoes.map(a => ({
+        lote: a.lote,
+        custoRealDisponivel: a.lote.custoRealDisponivel,
+        custoTotalReal: a.lote.custoTotalReal,
+        custoUnitarioReal: a.lote.custoUnitarioReal,
+        custoRealMigradoEm: a.lote.custoRealMigradoEm
+      }));
+
+      for(const a of alteracoes){
+        a.lote.custoRealDisponivel = a.custoRealDisponivel;
+        a.lote.custoTotalReal = a.custoTotalReal;
+        a.lote.custoUnitarioReal = a.custoUnitarioReal;
+        a.lote.custoRealMigradoEm = a.custoRealMigradoEm;
+      }
+
+      try{
+        if(typeof window.saveKey === 'function'){
+          await window.saveKey('producoes', DB.producoes);
+        }else if(typeof window.salvarDadosNoFirebase === 'function'){
+          await window.salvarDadosNoFirebase(DB);
+        }else{
+          throw new Error('Persistência de produções indisponível.');
+        }
+
+        atualizados = alteracoes.length;
+      }catch(erro){
+        for(const a of anteriores){
+          a.lote.custoRealDisponivel = a.custoRealDisponivel;
+          a.lote.custoTotalReal = a.custoTotalReal;
+          a.lote.custoUnitarioReal = a.custoUnitarioReal;
+          a.lote.custoRealMigradoEm = a.custoRealMigradoEm;
+        }
+        throw erro;
+      }
     }
-    return {atualizados,ignorados};
+
+    const resultado = {atualizados, ignorados};
+
+    console.info('Migração de custo real concluída:', resultado);
+
+    return resultado;
   }
+
 
   // CORREÇÃO 4: boot unificado, chamado pelo onAuthStateChanged do primeiro <script>
   window.__bootApp = async function(){
